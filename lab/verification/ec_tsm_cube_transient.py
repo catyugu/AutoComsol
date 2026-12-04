@@ -33,6 +33,7 @@ CSV 列 (瞬态): % x,y,z,V (V) @ t=...,T (K) @ t=...,solid.sx (N/m^2) @ t=...,.
 用法:
     python ec_tsm_cube_transient.py <csv-path> <json-out> <md-out>
 """
+
 import math
 import os
 import re
@@ -164,7 +165,7 @@ def main():
         checks.append(check("data_present", False, None, "non-empty CSV", "rows"))
         return emit_report(CASE_KEY, csv_path, checks, json_out, md_out)
 
-    xyz, times = parse_columns(headers)
+    _xyz, times = parse_columns(headers)
     if not times:
         checks.append(
             check("time_columns", False, None, "no '@ t=' columns found", "s")

@@ -10,7 +10,7 @@ ec_square_stationary.py — 实验 E1: 2D 方板导电稳态 验证
 用法:
     python ec_square_stationary.py <csv-path> <json-out> <md-out>
 """
-import math
+
 import os
 import sys
 
@@ -26,7 +26,7 @@ def main():
         sys.exit(2)
     csv_path, json_out, md_out = sys.argv[1], sys.argv[2], sys.argv[3]
 
-    headers, rows = load_csv(csv_path)
+    _headers, rows = load_csv(csv_path)
     checks = []
     if len(rows) == 0:
         checks.append(check("data_present", False, None, "non-empty CSV", "rows"))

@@ -23,6 +23,7 @@ CSV 列结构 (COMSOL 瞬态 Data 导出):
 用法:
     python t_ring_transient.py <csv-path> <json-out> <md-out>
 """
+
 import math
 import os
 import re
@@ -267,7 +268,7 @@ def main():
         )
 
     evidence = {
-        "analytic": "Carslaw-Jaeger Bessel series " "(Dirichlet inner + Robin outer)"
+        "analytic": "Carslaw-Jaeger Bessel series (Dirichlet inner + Robin outer)"
     }
     return emit_report(CASE_KEY, csv_path, checks, json_out, md_out, evidence=evidence)
 

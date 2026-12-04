@@ -10,11 +10,12 @@ common.py — 验证脚本共享基础设施（跨平台，纯 Python）
   emit_report(...)         输出 health.json + health.md，返回退出码
   REQUIREMENTS_MARKER      调度器识别每个案例验证脚本的标记
 """
+
 import csv
 import json
 import math
 import os
-import sys
+
 
 def _looks_like_header(line):
     """判断 % 注释行是否实为表头（COMSOL 把列名写在 % 行）。
@@ -104,16 +105,15 @@ def emit_report(case_key, csv_path, checks, json_out, md_out, evidence=None):
         f.write(f"# Health Check: {case_key}\n\n**Overall: {status}**\n\n")
         f.write(f"- CSV rows: {numeric['num_rows']}\n")
         f.write(f"- NaN/Inf: {numeric['nan_inf']}\n\n## Checks\n\n")
-        for c in checks:
-            f.write(
-                f"- **{c['name']}**: {'PASS' if c['ok'] else 'FAIL'} "
-                f"(value={c.get('value')}, threshold={c['threshold']}, "
-                f"unit={c.get('unit')})\n"
-            )
+        f.writelines(
+            f"- **{c['name']}**: {'PASS' if c['ok'] else 'FAIL'} "
+            f"(value={c.get('value')}, threshold={c['threshold']}, "
+            f"unit={c.get('unit')})\n"
+            for c in checks
+        )
         if evidence:
             f.write("\n## Evidence\n\n")
-            for k, v in evidence.items():
-                f.write(f"- {k}: {v}\n")
+            f.writelines(f"- {k}: {v}\n" for k, v in evidence.items())
     print(f"health status={status}")
     return 0 if status == "PASS" else 1
 

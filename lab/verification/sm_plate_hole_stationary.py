@@ -26,6 +26,7 @@ CSV 列: x,y,z,solid.sx,solid.sy,solid.sxy,solid.mises (7 列)。
 用法:
     python sm_plate_hole_stationary.py <csv-path> <json-out> <md-out>
 """
+
 import os
 import sys
 
@@ -37,7 +38,7 @@ from common import check, emit_report, load_csv
 CASE_KEY = "SmPlateHoleStationary"
 
 SIGMA = 1e6  # Pa
-A = 0.05     # m 孔半径
+A = 0.05  # m 孔半径
 # 孔缘赤道带: 角度 |θ-90°|<~15° → y≈a, |x|≤0.26a, 且 r/a≤1.15 局部带
 X_RIM_MAX = 0.26 * A
 # 对称面奇异带排除: Roller 与曲面孔缘相交的锐角奇异仅局限于 x<0.08 (实测)
@@ -50,7 +51,7 @@ def main():
         sys.exit(2)
     csv_path, json_out, md_out = sys.argv[1], sys.argv[2], sys.argv[3]
 
-    headers, rows = load_csv(csv_path)
+    _headers, rows = load_csv(csv_path)
     checks = []
     if len(rows) == 0:
         checks.append(check("data_present", False, None, "non-empty CSV", "rows"))
@@ -63,7 +64,7 @@ def main():
 
     arr = np.array(rows, dtype=float)
     x, y = arr[:, 0], arr[:, 1]
-    sx = arr[:, 3] / SIGMA   # 归一化
+    sx = arr[:, 3] / SIGMA  # 归一化
     sxy = arr[:, 5] / SIGMA
     z = arr[:, 2]
 
@@ -79,8 +80,15 @@ def main():
         checks.append(check("rim_kt", False, None, "no rim samples", ""))
     else:
         kt = float(np.max(rim_sx))
-        checks.append(check("rim_kt", 2.7 <= kt <= 3.3, round(kt, 3),
-                            "rim Kt=sigma_xx/sigma_inf in [2.7,3.3]", ""))
+        checks.append(
+            check(
+                "rim_kt",
+                2.7 <= kt <= 3.3,
+                round(kt, 3),
+                "rim Kt=sigma_xx/sigma_inf in [2.7,3.3]",
+                "",
+            )
+        )
 
     # ---- far_field: 远端 σxx/σ∞ ∈ [0.95,1.05] ----
     # 采样远离孔轴与四分之一模型外角的区域: 实测 y∈[0.2,0.3) 带 σxx/σ∞=0.996~1.005,
@@ -92,9 +100,15 @@ def main():
     else:
         fmin, fmax = float(far_sx.min()), float(far_sx.max())
         far_ok = 0.95 <= fmin and fmax <= 1.05
-        checks.append(check("far_field", far_ok,
-                            f"[{round(fmin,3)},{round(fmax,3)}]",
-                            "far sigma_xx/sigma_inf in [0.95,1.05]", ""))
+        checks.append(
+            check(
+                "far_field",
+                far_ok,
+                f"[{round(fmin, 3)},{round(fmax, 3)}]",
+                "far sigma_xx/sigma_inf in [0.95,1.05]",
+                "",
+            )
+        )
 
     # ---- sym_xy0: y=0 对称面 σxy/σ∞ ∈ [-0.05,0.05] ----
     # 排除两处边界层: (1) 孔缘锐角奇异带 x<0.08 (Roller 与曲面孔缘交汇处 FE 奇异);
@@ -106,12 +120,19 @@ def main():
         checks.append(check("sym_xy0", False, None, "no y=0 samples", ""))
     else:
         sym_max = float(np.max(np.abs(sym_sxy)))
-        checks.append(check("sym_xy0", sym_max <= 0.05, round(sym_max, 4),
-                            "max|sigma_xy|/sigma_inf <= 0.05 on y=0", ""))
+        checks.append(
+            check(
+                "sym_xy0",
+                sym_max <= 0.05,
+                round(sym_max, 4),
+                "max|sigma_xy|/sigma_inf <= 0.05 on y=0",
+                "",
+            )
+        )
 
     evidence = {
         "analytic": "Kirsch: Kt=3 at hole equator for infinite plate; finite-width "
-                    "a/W=0.1 -> ~3.03; far field sigma_xx->sigma_inf",
+        "a/W=0.1 -> ~3.03; far field sigma_xx->sigma_inf",
         "rim_peak_kt": round(kt, 3) if kt is not None else None,
     }
     return emit_report(CASE_KEY, csv_path, checks, json_out, md_out, evidence=evidence)

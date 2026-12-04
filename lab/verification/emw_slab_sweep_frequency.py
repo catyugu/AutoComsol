@@ -20,6 +20,7 @@ CSV 格式 (1D Global 图导出): 列名行 "% Frequency (GHz),S11, S21",
 用法:
     python emw_slab_sweep_frequency.py <csv-path> <json-out> <md-out>
 """
+
 import cmath
 import math
 import os
@@ -105,7 +106,7 @@ def main():
         sys.exit(2)
     csv_path, json_out, md_out = sys.argv[1], sys.argv[2], sys.argv[3]
 
-    colnames, rows = load_global_csv(csv_path)
+    _colnames, rows = load_global_csv(csv_path)
     checks = []
     if not rows:
         checks.append(check("data_present", False, None, "non-empty CSV", "rows"))
@@ -124,7 +125,7 @@ def main():
     n_freq = len(xs11)
     n_freq = min(n_freq, len(xs21))
     # 期望频点数
-    n_expect = int(round((F_MAX - F_MIN) / F_STEP)) + 1
+    n_expect = round((F_MAX - F_MIN) / F_STEP) + 1
 
     # 逐频点解析对比
     max_s11_err = 0.0

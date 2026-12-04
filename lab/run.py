@@ -95,16 +95,31 @@ def compile_sources(sources, label, build_dir):
     shutil.rmtree(build_dir, ignore_errors=True)
     build_dir.mkdir(parents=True)
     proc = subprocess.run(
-        [str(javac), "-encoding", "UTF-8", "-cp", str(api_jar),
-         "-d", str(build_dir), *map(str, sources)],
+        [
+            str(javac),
+            "-encoding",
+            "UTF-8",
+            "-cp",
+            str(api_jar),
+            "-d",
+            str(build_dir),
+            *map(str, sources),
+        ],
+        check=False,
         capture_output=True,
         text=True,
         encoding=locale.getencoding(),
         errors="replace",
     )
-    (LAB / "build" / f"{label}.compile.stdout.log").write_text(proc.stdout or "", encoding="utf-8")
-    (LAB / "build" / f"{label}.compile.stderr.log").write_text(proc.stderr or "", encoding="utf-8")
-    print(f"[compile] {label}: rc={proc.returncode} sources={len(sources)} out={build_dir}")
+    (LAB / "build" / f"{label}.compile.stdout.log").write_text(
+        proc.stdout or "", encoding="utf-8"
+    )
+    (LAB / "build" / f"{label}.compile.stderr.log").write_text(
+        proc.stderr or "", encoding="utf-8"
+    )
+    print(
+        f"[compile] {label}: rc={proc.returncode} sources={len(sources)} out={build_dir}"
+    )
     if proc.returncode != 0:
         print((proc.stderr or "").strip(), file=sys.stderr)
     return proc.returncode
@@ -115,11 +130,19 @@ def compile_examples():
 
 
 def compile_probes():
-    return compile_sources(sorted((LAB / "probes").glob("*.java")), "probes", BUILD_PROBES)
+    return compile_sources(
+        sorted((LAB / "probes").glob("*.java")), "probes", BUILD_PROBES
+    )
 
 
-def run_batch(class_name, run_dir, args, timeout=TIMEOUT_SEC, np=COMSOL_NP,
-              build_dir=BUILD_EXAMPLES):
+def run_batch(
+    class_name,
+    run_dir,
+    args,
+    timeout=TIMEOUT_SEC,
+    np=COMSOL_NP,
+    build_dir=BUILD_EXAMPLES,
+):
     """Run one compiled class with comsolbatch; returns (rc, status)."""
     _, batch_cmd = comsol_commands()
     run_dir = Path(run_dir).resolve()
@@ -136,13 +159,19 @@ def run_batch(class_name, run_dir, args, timeout=TIMEOUT_SEC, np=COMSOL_NP,
     proc = subprocess.run(
         [
             str(batch_cmd),
-            "-inputfile", str(class_file),
-            "-outputfile", str(run_dir / "out.mph"),
-            "-batchlog", str(batch_log),
-            "-stoptime", str(timeout),
-            "-np", str(np),
+            "-inputfile",
+            str(class_file),
+            "-outputfile",
+            str(run_dir / "out.mph"),
+            "-batchlog",
+            str(batch_log),
+            "-stoptime",
+            str(timeout),
+            "-np",
+            str(np),
             *args,
         ],
+        check=False,
         capture_output=True,
         text=True,
         encoding=locale.getencoding(),
@@ -192,15 +221,24 @@ def verify_case(key, case, csv_path, run_dir):
     json_out = run_dir / "health.json"
     md_out = run_dir / "health.md"
     proc = subprocess.run(
-        [lab_python(), str(VERIFICATION / case.script),
-         str(csv_path), str(json_out), str(md_out)],
+        [
+            lab_python(),
+            str(VERIFICATION / case.script),
+            str(csv_path),
+            str(json_out),
+            str(md_out),
+        ],
+        check=False,
         capture_output=True,
         text=True,
         encoding=locale.getencoding(),
         errors="replace",
     )
     if proc.returncode != 0:
-        print(f"[verify] {key} rc={proc.returncode}\n{proc.stdout}{proc.stderr}", file=sys.stderr)
+        print(
+            f"[verify] {key} rc={proc.returncode}\n{proc.stdout}{proc.stderr}",
+            file=sys.stderr,
+        )
     try:
         return proc.returncode, json.loads(json_out.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -279,7 +317,9 @@ def write_summary(rows):
             f"| {r['key']} | {r['tier']} | {r['status']} | {r['checks']} | "
             f"{r['batch_rc']} | {r['log_flags']} | {r['elapsed_sec']} | {r['reason'] or '-'} |"
         )
-    (RUNS_ROOT / "aggregate-summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (RUNS_ROOT / "aggregate-summary.md").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8"
+    )
     return summary
 
 
@@ -311,8 +351,13 @@ def probes():
     shutil.rmtree(run_dir, ignore_errors=True)
     run_dir.mkdir(parents=True)
     rc, status = run_batch(
-        "ProbeSuite", run_dir,
-        [str(run_dir / "probes.mph"), str(run_dir / "heat.csv"), str(run_dir / "heat.png")],
+        "ProbeSuite",
+        run_dir,
+        [
+            str(run_dir / "probes.mph"),
+            str(run_dir / "heat.csv"),
+            str(run_dir / "heat.png"),
+        ],
         build_dir=BUILD_PROBES,
     )
     stdout = (run_dir / "run.stdout.log").read_text(encoding="utf-8", errors="replace")

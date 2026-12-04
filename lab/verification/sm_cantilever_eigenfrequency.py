@@ -26,6 +26,7 @@ CSV: freq.csv (模态序号,频率); modes.csv (x,y,z, u,v,w @每模态, 同目�
 用法:
     python sm_cantilever_eigenfrequency.py <freq-csv> <json-out> <md-out>
 """
+
 import os
 import sys
 
@@ -39,13 +40,13 @@ CASE_KEY = "SmCantileverEigenfrequency"
 # 欧拉-伯努利解析 (与 Java 一致)
 L, B = 1.5, 0.1
 E, RHO = 200e9, 7850.0
-I_M = B ** 4 / 12.0
+I_M = B**4 / 12.0
 A_C = B * B
 BETA1, BETA2 = 1.875104, 4.694091
 
 
 def f_n(beta):
-    return beta * beta * np.sqrt(E * I_M / (RHO * A_C * L ** 4)) / (2 * np.pi)
+    return beta * beta * np.sqrt(E * I_M / (RHO * A_C * L**4)) / (2 * np.pi)
 
 
 F1 = f_n(BETA1)
@@ -84,27 +85,42 @@ def main():
     freqs = np.array([r[1] for r in rows if len(r) >= 2])
     freqs = np.sort(freqs)
     if len(freqs) < 4:
-        checks.append(check("modes_count", False, len(freqs), ">=4 eigenfrequencies", ""))
+        checks.append(
+            check("modes_count", False, len(freqs), ">=4 eigenfrequencies", "")
+        )
         return emit_report(CASE_KEY, freq_csv, checks, json_out, md_out)
 
     # ---- f1_deg1 / f1_deg2: 两个最低频率都 ≈ f₁ (退化对) ----
     for i, label in [(0, "f1_deg1"), (1, "f1_deg2")]:
         f = float(freqs[i])
         ok = 0.92 * F1 <= f <= 1.08 * F1
-        checks.append(check(label, ok, round(f, 2),
-                            f"mode{i+1} freq in [0.92,1.08]*f1={F1:.1f} Hz", "Hz"))
+        checks.append(
+            check(
+                label,
+                ok,
+                round(f, 2),
+                f"mode{i + 1} freq in [0.92,1.08]*f1={F1:.1f} Hz",
+                "Hz",
+            )
+        )
 
     # ---- f2_pair: 第 3/4 频率 ≈ f₂ (报告, 网格分辨则核验) ----
     f3, f4 = float(freqs[2]), float(freqs[3])
     f2_ok = 0.85 * F2 <= f3 <= 1.15 * F2 and 0.85 * F2 <= f4 <= 1.15 * F2
-    checks.append(check("f2_pair", f2_ok,
-                        f"[{f3:.1f},{f4:.1f}] vs f2={F2:.1f} Hz",
-                        "3rd/4th freq in [0.85,1.15]*f2", "Hz"))
+    checks.append(
+        check(
+            "f2_pair",
+            f2_ok,
+            f"[{f3:.1f},{f4:.1f}] vs f2={F2:.1f} Hz",
+            "3rd/4th freq in [0.85,1.15]*f2",
+            "Hz",
+        )
+    )
 
     # ---- shape_identified: 最低两模态位移轴正交 (退化对) ----
     # 梁沿 x, 截面在 y-z → 弯曲模态在 y (v) 或 z (w) 方向, 轴向 u 很小。
     # 判断每模态主弯曲方向 (|v| vs |w|), 断言最低两模态正交。
-    h2, r2 = load_csv(modes_csv)
+    _h2, r2 = load_csv(modes_csv)
     if len(r2) > 0 and len(r2[0]) >= 9:
         arr = np.array(r2, dtype=float)
         # 尖部 (x 最大) 平均位移幅值
@@ -115,16 +131,23 @@ def main():
             vv = np.abs(tip[:, c0 + 1]).mean()
             ww = np.abs(tip[:, c0 + 2]).mean()
             axes.append("y" if vv > ww else "z")
-        orth = (axes[0] != axes[1])
-        checks.append(check("shape_identified", orth,
-                            "axes=" + "".join(axes[:2]),
-                            "two lowest modes bend about orthogonal axes", ""))
+        orth = axes[0] != axes[1]
+        checks.append(
+            check(
+                "shape_identified",
+                orth,
+                "axes=" + "".join(axes[:2]),
+                "two lowest modes bend about orthogonal axes",
+                "",
+            )
+        )
     else:
-        checks.append(check("shape_identified", False, None, "modes.csv unreadable", ""))
+        checks.append(
+            check("shape_identified", False, None, "modes.csv unreadable", "")
+        )
 
     evidence = {
-        "analytic": "Euler-Bernoulli: f1=%.2f Hz (betaL=1.8751), f2=%.2f Hz (betaL=4.6941)"
-                    % (F1, F2),
+        "analytic": f"Euler-Bernoulli: f1={F1:.2f} Hz (betaL=1.8751), f2={F2:.2f} Hz (betaL=4.6941)",
         "fe_freqs": [round(float(f), 2) for f in freqs[:4]],
         "shape_axes": axes if len(axes) == 4 else None,
     }
