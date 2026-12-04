@@ -29,12 +29,12 @@ model.component("comp1").material("mat1").selection().named("core");
 
 ## Spatial selections
 
-| Type | Entity selector | Key properties |
-| --- | --- | --- |
-| `Box` | axis-aligned box | `entitydim`, `xmin/xmax`, `ymin/ymax`, `zmin/zmax`, `condition` |
-| `Ball` | sphere | `entitydim`, `posx/posy/posz`, `r`, `condition` |
-| `Cylinder` | finite cylinder | `entitydim`, `pos` (3), `axis` (3), `r`, `top`, `bottom` |
-| `Disk` | 2D disk or annulus | `entitydim`, `pos` (2), `r`, `rin` |
+| Type       | Entity selector    | Key properties                                                  |
+| ---------- | ------------------ | --------------------------------------------------------------- |
+| `Box`      | axis-aligned box   | `entitydim`, `xmin/xmax`, `ymin/ymax`, `zmin/zmax`, `condition` |
+| `Ball`     | sphere             | `entitydim`, `posx/posy/posz`, `r`, `condition`                 |
+| `Cylinder` | finite cylinder    | `entitydim`, `pos` (3), `axis` (3), `r`, `top`, `bottom`        |
+| `Disk`     | 2D disk or annulus | `entitydim`, `pos` (2), `r`, `rin`                              |
 
 A `Cylinder` shell (`rin` set) selects the wall **and** any cap whose rim lies on the wall
 radius. On a coaxial two-material cylinder the wall selection returned four wall patches plus
@@ -59,22 +59,27 @@ annulus boundary into inner and outer walls.
   a zero-thickness box at a face whose coordinate is stored a few ulps off selects nothing.
 - Both failure modes are silent: the model still solves, with the boundary condition on the
   wrong set of entities or on none.
+- A spatial selection re-evaluates against the current geometry: after changing a parameter and
+  re-running the geometry, `entities()` reports the new set and a physics or material feature bound
+  by name follows it. Write the parameter in the box (`xmax = "c"`), not the number, or the
+  selection keeps pointing at the old coordinate.
 
 Evidence: `examples/analytic/SmPlateHoleStationary.java` (`Box`/`inside` on a symmetry plane, on
 the dowel-free plate edge and on the hole quadrant), `examples/analytic/EcTCylinderStationary.java`
 (`Cylinder` shell plus cap subtraction), `examples/analytic/EmwSlabSweepFrequency.java` (plane
-pairs), `examples/analytic/TRingTransient.java` (`Ball` plus `Complement`), COMSOL 6.2.
+pairs), `examples/analytic/TRingTransient.java` (`Ball` plus `Complement`), `ProbeSuite`
+(`selection.parameter_change`: one domain becomes two after the rebuild); COMSOL 6.2.
 
 ## Topological and set selections
 
-| Type | Purpose | Key properties |
-| --- | --- | --- |
-| `Adjacent` | boundaries of a domain set (interior or exterior) | `entitydim` (input dim), `outputdim`, `input` |
-| `Union` | merge selections | `entitydim`, `input` |
-| `Intersection` | combine criteria (plane inside a domain set) | `entitydim`, `input` |
-| `Difference` | subtract selections | `entitydim`, `add`, `subtract` |
-| `Complement` | everything except a selection | `entitydim`, `input` |
-| `Explicit` | a hand-picked entity list | `geom("geom1", dim).set(int[])` |
+| Type           | Purpose                                           | Key properties                                |
+| -------------- | ------------------------------------------------- | --------------------------------------------- |
+| `Adjacent`     | boundaries of a domain set (interior or exterior) | `entitydim` (input dim), `outputdim`, `input` |
+| `Union`        | merge selections                                  | `entitydim`, `input`                          |
+| `Intersection` | combine criteria (plane inside a domain set)      | `entitydim`, `input`                          |
+| `Difference`   | subtract selections                               | `entitydim`, `add`, `subtract`                |
+| `Complement`   | everything except a selection                     | `entitydim`, `input`                          |
+| `Explicit`     | a hand-picked entity list                         | `geom("geom1", dim).set(int[])`               |
 
 `Adjacent` carries `exterior` and `interior` switches (values `on`/`off`): use
 `exterior="on"`, `interior="off"` to get only the outer boundary of a domain set, which is what a
@@ -108,7 +113,7 @@ model.component("comp1").material("mat1").selection().named("geom1_blk1_dom");
 
 ## Cumulative selections
 
-To track *everything* built by several features (all bolts, all fins, a work-plane extrusion):
+To track _everything_ built by several features (all bolts, all fins, a work-plane extrusion):
 
 ```java
 model.component("comp1").geom("geom1").selection().create("csel1", "CumulativeSelection");

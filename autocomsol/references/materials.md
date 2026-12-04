@@ -20,7 +20,7 @@ mat.propertyGroup("def").set("heatcapacity", new String[][] {{"Cp_val"}});
 - Property values are expressions, so a parameter (`"k"`) and a literal with unit (`"10[W/(m*K)]"`) are both legal, and a parameterized value keeps the saved model re-parameterizable in COMSOL Desktop.
 - A material with no `selection()` call covers the whole component; every single-material case relies on this and never selects a domain.
 
-Evidence: `examples/analytic/EcSquareStationary.java`, `TCylinderStationary` (case removed in the 2026-12 cleanup), `lab/probes/ProbeSuite.java` (literal value in the heat probe), COMSOL 6.2.
+Evidence: `examples/analytic/EcSquareStationary.java`, `ProbeSuite` (literal value in the heat probe); COMSOL 6.2.
 
 ## Validated def keys and their value forms
 
@@ -93,11 +93,11 @@ model.component(comp).material("matB").propertyGroup("def").set("thermalconducti
 - `material.selection().set(int[])` keeps the geometry-dimension selection type; adding `.geom()` or `.geom("geom1", 3)` to a material selection fails with "Selection type not allowed".
 - Prefer a geometry-origin selection (`geom1_<feature>_dom`) or a cumulative selection over a hand-written entity number: the material then follows the feature that created the domain (see `selections.md`).
 - Domain numbering after a `Difference` is not intuitive: in the two-domain `EcTCylinderStationary` model the shell is domain 1 and the core is domain 2, so the cases bind materials to published selections instead of guessing.
-- When entity numbers are unavoidable, identify the domain by a measured property rather than by order: `TRevolveStationary` ranks the domains by maximum radius sampled with `faceX` and assigns inner shell and outer shell from that.
+- When entity numbers are unavoidable, identify the domain by a measured property rather than by order: rank the domains by a sampled radius and assign the inner and outer shell from that.
 - Print each material's resolved set with `material(...).selection().entities()` and check the count and domain IDs before solving.
 - The union of the material selections must cover every domain exactly once; with entity numbers, compare the union against `geom("geom1").getNDomains()` rather than trusting that no domain was skipped or claimed twice.
 
-Evidence: `examples/analytic/EcTCylinderStationary.java`, `TRevolveStationary` (case removed in the 2026-12 cleanup), `examples/physical/EcTSmBusbarStationary.java`, COMSOL 6.2.
+Evidence: `examples/analytic/EcTCylinderStationary.java`, `examples/physical/EcTSmBusbarStationary.java`; COMSOL 6.2.
 
 ## Nonlinear property expressions
 

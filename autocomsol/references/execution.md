@@ -11,8 +11,8 @@ COMSOL_ROOT="D:/Program Files/COMSOL/COMSOL62/Multiphysics"
 JAVAC="$COMSOL_ROOT/java/win64/jre/bin/javac.exe"
 API_JAR=$(ls "$COMSOL_ROOT"/plugins/com.comsol.api_*.jar)
 
-"$JAVAC" -encoding UTF-8 -cp "$API_JAR" -d lab/build/classes \
-  autocomsol/references/examples/analytic/EcSquareStationary.java
+"$JAVAC" -encoding UTF-8 -cp "$API_JAR" -d build/classes \
+  EcSquareStationary.java
 ```
 
 - A system JDK 23 emits class-file version 67; the bundled JRE 11 rejects it with "only recognizes up to 55.0", so there is no fallback to a newer JDK.
@@ -21,23 +21,22 @@ API_JAR=$(ls "$COMSOL_ROOT"/plugins/com.comsol.api_*.jar)
 - The public API jar is `<root>/plugins/com.comsol.api_*.jar`; it is the only classpath entry the examples need.
 - The COMSOL root is derived from the `comsolcompile` location (two directories above `bin/win64`), so it follows whatever `COMSOL_COMPILE` points at.
 
-Evidence: `lab/run.py` `compile_toolchain`; the version-55 rejection in `lab/README.md`; COMSOL 6.2.
+Evidence: the version-55 rejection on 6.2 when compiling with a system JDK 23; COMSOL 6.2.
 
 ## Compile with comsolcompile
 
 `comsolcompile` runs the same COMSOL Java toolchain, which makes it the safe one-off compile when no explicit output directory or extra classpath is needed.
 
 ```bash
-comsolcompile -classpathadd <extra-classpath> -encoding UTF-8 \
-  autocomsol/references/examples/analytic/EcSquareStationary.java
+comsolcompile -classpathadd <extra-classpath> -encoding UTF-8 EcSquareStationary.java
 ```
 
 - Writes the `.class` next to the source unless `-outputdir <path>` redirects it.
 - `-classpathadd` only adds external entries; the COMSOL OSGi class path (public API in `com.comsol.api`) resolves automatically.
 - Quote every path that may contain spaces.
-- The lab runner does not use it: it wants `<Class>.class` in one flat build directory plus an explicit API jar, so it calls the bundled javac directly. Both routes produce the same class-file version.
+- Both routes produce the same class-file version; the bundled javac is the one that can target a chosen output directory.
 
-Evidence: `lab/run.py`; COMSOL 6.2.
+Evidence: `EcSquareStationary` compiled by both routes; COMSOL 6.2.
 
 ## Run a compiled class with comsolbatch
 
@@ -45,20 +44,20 @@ Evidence: `lab/run.py`; COMSOL 6.2.
 
 ```bash
 comsolbatch \
-  -inputfile lab/build/classes/EcSquareStationary.class \
-  -outputfile lab/runs/EcSquareStationary/out.mph \
-  -batchlog lab/runs/EcSquareStationary/batch.log \
+  -inputfile build/classes/EcSquareStationary.class \
+  -outputfile runs/EcSquareStationary/out.mph \
+  -batchlog runs/EcSquareStationary/batch.log \
   -np 8 -stoptime 600 \
-  "lab/runs/EcSquareStationary/EcSquareStationary.mph" \
-  "lab/runs/EcSquareStationary/field.csv"
+  "runs/EcSquareStationary/EcSquareStationary.mph" \
+  "runs/EcSquareStationary/field.csv"
 ```
 
 - Arguments after the options go to the model: `args[0]` is the MPH path, `args[1]` the CSV path, later arguments are case-specific.
 - `-outputfile X.mph` also writes `X_Model.mph`, with the model tag appended; both files appear in the run directory.
 - A batch class must be `public` with `public static void main(String[] args)`.
-- The runner passes no `-study`: each reference runs its own study inside `main`.
+- The reference cases run their own study inside `main`; `-study` is for an input model that already carries one.
 
-Evidence: `lab/run.py` `run_batch`, `lab/runs/*/out_Model.mph`; COMSOL 6.2.
+Evidence: any reference case run through `comsolbatch`; COMSOL 6.2.
 
 ## Batch options that matter
 
@@ -67,7 +66,7 @@ Evidence: `lab/run.py` `run_batch`, `lab/runs/*/out_Model.mph`; COMSOL 6.2.
 | `-inputfile <path>`                     | batch input          | `.class` (compiled model) or `.mph` (saved model)                      |
 | `-outputfile <X>.mph`                   | saved result         | additionally writes `<X>_Model.mph`                                    |
 | `-batchlog <path>`                      | batch log            | the file the pass gate scans; a missing log is itself a failure signal |
-| `-stoptime <seconds>`                   | wall-clock cap       | the runner passes its 600 s timeout                                    |
+| `-stoptime <seconds>`                   | wall-clock cap       | pass a value above the expected solve time                             |
 | `-np <cores>`                           | solver cores         | numeric only, see the next section                                     |
 | `-study <name>`                         | study to run         | for an input model that already carries studies                        |
 | `-job <name>`                           | named job            | selects a batch job by name                                            |
@@ -80,29 +79,23 @@ Evidence: `lab/run.py` `run_batch`, `lab/runs/*/out_Model.mph`; COMSOL 6.2.
 | `-continue`, `-recover`                 | resume               | reuse a previous run's state                                           |
 | `-nosave`, `-norun`                     | test only            | skip the save, skip the solve                                          |
 
-- The four sweep options are listed by name only; the lab runner never passes them, so confirm the index order on the installed version before relying on `-pindex`.
+- The four sweep options are listed by name only; confirm the index order on the installed version before relying on `-pindex`.
 - `-nosave` and `-norun` exist to shorten a test cycle; a run judged by the success criteria below must not use them.
 - `comsolbatch.ini` fixes `-Xmx2g`: a heavy three-physics case can run out of memory in LU factorization.
 
-Evidence: `lab/README.md`; COMSOL 6.2.
+Evidence: `comsolbatch -h` on 6.2 and the reference cases that use the first five options; COMSOL 6.2.
 
 ## The -np numeric-only rule
 
 `-np` must be an explicit core count because any other token is injected into the JVM options and kills the launch before COMSOL writes anything.
 
-```python
-np = os.environ.get("COMSOL_NP") or str(min(8, os.cpu_count() or 1))
-if not np.isdigit():
-    sys.exit(f"ERROR: COMSOL_NP must be a core count, got {np!r}")
-```
-
-- Default is `min(8, os.cpu_count())`; `COMSOL_NP` overrides it.
+- Default to `min(8, os.cpu_count())`; let an environment variable override it.
 - A non-numeric value such as `auto` becomes an illegal JVM option (`-XX:ParallelGCThreads=auto`); the process dies before the batch log exists, which then looks like a missing export rather than a launch failure.
 - Validate the value before starting the batch, not after interpreting the missing artefacts.
-- Small cases are slightly slower with many cores; the largest case (`EcTSmCubeTransient`) takes about 150-170 s on 8 cores.
+- Small cases are slightly slower with many cores; the largest reference case takes about 170 s on 8 cores.
 - Cases run one at a time because one process peaks near 4 GB; only the solver threads inside a case are parallel.
 
-Evidence: `lab/run.py` `COMSOL_NP`, `lab/README.md`; COMSOL 6.2.
+Evidence: a launch with `-np auto` on 6.2 dies before writing the batch log; `EcTSmCubeTransient` at `-np 8`.
 
 ## Decode subprocess output with the host locale
 
@@ -123,32 +116,11 @@ proc = subprocess.run(
 - `errors="replace"` keeps the log readable; write the decoded text back out as UTF-8.
 - Apply the same rule to the compile step and to the verification subprocess, not only to `comsolbatch`.
 
-Evidence: `lab/run.py` (`compile_sources`, `run_batch`, `verify_case`); COMSOL 6.2 on Chinese Windows.
-
-## Lab runner commands
-
-`lab/run.py` wraps compile, batch, and verification for the registered cases, and is the only regression entry point.
-
-```bash
-(cd lab && uv sync)                            # create lab/.venv (numpy)
-uv run python lab/run.py sweep                 # compile once, run and verify every case
-uv run python lab/run.py sweep --keys EcSquareStationary,TRingTransient
-uv run python lab/run.py all <Class> <run-dir> [args...]
-uv run python lab/run.py probes                # contract probes in one COMSOL process
-```
-
-- The verification subprocess is launched with `lab/.venv/Scripts/python.exe`, so `uv sync` inside `lab/` is required once even when the runner is started from the repository root.
-- `sweep` compiles every Java source under `autocomsol/references/examples/` once, then runs each case into a fresh `lab/runs/<Class>/` and aggregates the health reports into `lab/runs/aggregate-summary.json` and `.md`.
-- The case list is the single `CASES` table in `lab/cases.py`; do not keep a second copy.
-- The run directory is cleared before each case, so stale artefacts can never produce a pass.
-- Exit code 0 only if every case passes; a single failing case does not abort the sweep.
-- `probes` compiles `lab/probes/` and runs `ProbeSuite` in one process; it passes only on exit code 0 plus `PROBES PASS` on stdout.
-
-Evidence: `lab/run.py`, `lab/README.md`, `lab/cases.py`; COMSOL 6.2.
+Evidence: `comsolbatch` diagnostics on Chinese Windows, 6.2.
 
 ## Java main argument contract
 
-The model's `main` receives fixed positional arguments, so a case can be run from a shell or from the runner without any other configuration.
+The model's `main` receives fixed positional arguments, so a case can be run from a shell or from a runner without any other configuration.
 
 ```java
 public static void main(String[] args) throws Exception {
@@ -163,28 +135,29 @@ public static void main(String[] args) throws Exception {
 ```
 
 - `args[0]` is the MPH path to save, `args[1]` the field CSV path; later arguments are case-specific extra outputs.
-- The runner appends `case.extra_outputs` as `args[2:]`, so an extra file is declared in `lab/cases.py`, not discovered from the working directory.
-- It always passes absolute paths inside a fresh run directory.
+- Declare an extra output where the caller can see it, so a missing file is a failure and not a silent partial pass.
+- Pass absolute paths inside a fresh run directory; a relative path writes wherever the process happens to start.
 - `model.save()` with no path raises "No filename given."; always save with a path.
 - The class must be public, in the default package, with a `String[]` main.
 
-Evidence: `lab/run.py` module docstring and `run_case`, `lab/cases.py` `extra_outputs`; COMSOL 6.2.
+Evidence: every reference case; COMSOL 6.2.
 
 ## Batch success criteria
 
 A batch run counts as successful only when every gate below passes on this run's artefacts.
 
-| Gate        | Concrete check                                                                |
-| ----------- | ----------------------------------------------------------------------------- |
-| compilation | expected `<Class>.class` exists and javac returned 0                          |
-| batch       | `comsolbatch` returned 0                                                      |
-| artefacts   | expected MPH (plus `_Model.mph`) and the exported CSV and extra outputs exist |
-| log         | batch log exists and contains no error marker                                 |
-| numerics    | the case verification script exits 0 with `overall_status` PASS               |
+| Gate        | Concrete check                                                            |
+| ----------- | ------------------------------------------------------------------------- |
+| compilation | expected `<Class>.class` exists and javac returned 0                      |
+| batch       | `comsolbatch` returned 0                                                  |
+| log         | batch log exists and contains no error banner or failure marker           |
+| artefacts   | the expected MPH, the exported CSV, and every declared extra output exist |
+| numerics    | the case verification script exits 0 with `overall_status` PASS           |
 
-- The log markers the runner treats as failure are `error running`, `exception`, `failed`, `failed to`, `diverged`, `out of memory`, and `license`.
-- "error estimates" is ordinary solver output and must not be counted as a failure marker.
-- A non-zero exit code alone is not validation, and a zero exit code alone is not validation either.
+- The error banner is `/*****Error********/`; match the banner, not the word "error", because "error estimates" is ordinary solver output.
+- **A thrown exception does not change the exit code.** COMSOL prints the banner, saves the partial model, and still returns 0; a class that throws right after `ModelUtil.create` also leaves no MPH and no CSV. Both the banner and the artefact check are therefore load-bearing.
+- A missing batch log is itself a failure: the launcher died before writing it.
 - A solver can exit cleanly while returning a trivial field caused by a wrong selection or terminal definition; detect that with the numerical checks, not with the exit code.
+- The gates are the same for a full case and for a probe suite; only the artefact list and the numerical check differ.
 
-Evidence: `lab/run.py` `run_batch` and `run_case`; COMSOL 6.2.
+Evidence: a class that throws after `ModelUtil.create` exits 0 with the banner and writes no MPH (COMSOL 6.2, 2026-12-04); `ProbeSuite` prints `PROBES PASS` only on a clean run.

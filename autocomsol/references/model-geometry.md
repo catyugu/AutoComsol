@@ -26,7 +26,7 @@ model.component(comp).geom("geom1").feature("sq1").set("pos", new String[] {"-L/
 - The `double` / `double[]` overloads of `set` carry no unit and are read in the geometry base unit (metres); use the `String` form for anything parameterized.
 - Name collision rule: a parameter must not take the name of a COMSOL built-in variable or a physics feature name. `h` fails the solve outright with "Duplicate parameter/variable name. Variable: h"; a name that collides with a physics variable or feature (`rho`, `Cp`) instead resolves to **0**. Every case uses a suffixed name (`h_conv`, `h_b`, `rho_val`, `Cp_val`, `k_fin`).
 
-Evidence: `examples/analytic/EcSquareStationary.java`, `TFinArrayStationary` (case removed in the 2026-12 cleanup) (`h_conv`), `examples/analytic/TRingTransient.java` (`rho_val`/`Cp_val`), COMSOL 6.2.
+Evidence: `examples/analytic/EcSquareStationary.java` (`h_conv`), `examples/analytic/TRingTransient.java` (`rho_val`/`Cp_val`); COMSOL 6.2.
 
 ## 2D primitives: Square, Rectangle, Circle
 
@@ -58,7 +58,7 @@ model.component(comp).geom("geom1").run();
 - `pos` is never the centre for `Square`/`Rectangle`: a square centred on the origin is `size="L"` plus `pos={"-L/2","-L/2"}`.
 - `Circle` has no `size` key at all; radius is `r`. A `Circle` pair plus `Difference` gives an annulus.
 
-Evidence: `BaselineModel` (case removed in the 2026-12 cleanup) (scalar `size` and the rejection text), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (`Rectangle`), `examples/analytic/TRingTransient.java` (`Circle` annulus), COMSOL 6.2.
+Evidence: the scalar `size` rejection and the `Rectangle` construction measured on 6.2, 2026-12-04; `examples/analytic/TRingTransient.java` (`Circle` annulus).
 
 ## 3D primitives: Block, Cylinder
 
@@ -116,7 +116,7 @@ plane.run();
 - A feature that consumes a boolean result names it with a `(1)` suffix: `selection("point").set("dif1(1)", new int[] {3})`. A fillet applied to a previous fillet uses `"fil1(1)"` in the same way.
 - `selection("point")` is the vertex selection of a sketch feature; the dimension is implicit in the selection name (`point`, `edge`, `boundary`, `domain`), not passed as an argument.
 
-Evidence: `examples/physical/EcTSmBusbarStationary.java` (sketch, Difference, two chained fillets), `TRevolveStationary` (case removed in the 2026-12 cleanup) (sketch inside a work plane), COMSOL 6.2.
+Evidence: `examples/physical/EcTSmBusbarStationary.java` (sketch, Difference, two chained fillets); COMSOL 6.2.
 
 ## Extrude a work plane into 3D
 
@@ -151,7 +151,7 @@ model.component(comp).geom("geom1").feature("rev1").set("angtype", "full");
 - `angtype="full"` is a 360 degree revolution; the cases use only the full form.
 - A rectangle that starts at r > 0 in an xz sketch revolves into a hollow shell, so the section must be drawn between the inner and outer radius.
 
-Evidence: `TRevolveStationary` (case removed in the 2026-12 cleanup) (two shells united into two domains), `lab/probes/ProbeSuite.java` (`geometry.revolve`), COMSOL 6.2.
+Evidence: `ProbeSuite` (`geometry.revolve`); COMSOL 6.2.
 
 ## Array and the required Union
 
@@ -172,7 +172,7 @@ model.component(comp).geom("geom1").feature("uni1").selection("input").set(new S
 - The arrayed copies are disjoint: three copies produce three separate domains (probe `geometry.array`). A conduction, heat or structural model needs them merged with a `Union` before meshing, otherwise the bodies do not share a node.
 - `Union` with the default `intbnd="on"` keeps the internal interfaces, so the merged solid still exposes one domain per original body for material assignment.
 
-Evidence: `TFinArrayStationary` (case removed in the 2026-12 cleanup) (fin array plus base unioned into one connected solid), `lab/probes/ProbeSuite.java` (`geometry.array`), COMSOL 6.2.
+Evidence: `ProbeSuite` (`geometry.array`); COMSOL 6.2.
 
 ## Difference and Union
 
@@ -190,9 +190,9 @@ model.component(comp).geom("geom1").feature("uni1").selection("input").set(new S
 - Both selections take geometry feature tags as a `String[]`; there is no `subtract` property on the geometry `Difference` (that key belongs to the selection `Difference` described in `selections.md`).
 - The call form is dimension-independent: circle minus circle gives a 2D annulus, cylinder minus cylinder gives a 3D tube.
 - A boolean splits each original face into several patches (a cylinder-minus-cylinder leaves four wall patches per cylindrical surface), so a boundary condition must collect every patch; select natively per `selections.md` or probe per `geometry-selection.md`, never one first match.
-- `Union` merges bodies rather than erasing interfaces: its `intbnd` default is `on`, read back from a freshly created feature (see `api-validation-probes.md`).
+- `Union` merges bodies rather than erasing interfaces: its `intbnd` default is `on`, read back from a freshly created feature (see `api-evidence.md`).
 
-Evidence: `TCylinderStationary` (case removed in the 2026-12 cleanup), `EcHollowCylinderStationary` (case removed in the 2026-12 cleanup), `examples/analytic/TRingTransient.java`, `TRevolveStationary` (case removed in the 2026-12 cleanup), COMSOL 6.2.
+Evidence: `examples/analytic/TRingTransient.java` (circle minus circle); COMSOL 6.2.
 
 ## Entity dimension convention
 
@@ -212,9 +212,9 @@ model.component(comp).physics("solid").create("rms1", "RigidMotionSuppression", 
 | 2D        | 1 (edge)         | 2 (face)       |
 | 3D        | 2 (face)         | 3 (volume)     |
 
-- The same feature type takes a different dimension per model: `HeatFluxBoundary` is 1 in `TRingTransient` and 2 in `TCylinderStationary`.
+- The same feature type takes a different dimension per model: `HeatFluxBoundary` is 1 in `TRingTransient` and 2 in `EcTSmCubeTransient`.
 - The numbering is entity kind, not a global count: edge = 1, face = 2, volume = 3, vertex = 0.
 - Constraint features follow the same rule: `Fixed` and `Roller` are boundary features (1 in 2D, 2 in 3D) while `RigidMotionSuppression` is a domain feature (3 in 3D).
 - A wrong dimension either fails at creation or leaves the feature selecting nothing; check the entity count as described in `selections.md`.
 
-Evidence: `examples/analytic/TRingTransient.java` (1), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (1), `TCylinderStationary` (case removed in the 2026-12 cleanup) (2), `examples/analytic/SmPlateHoleStationary.java` (3), COMSOL 6.2.
+Evidence: `examples/analytic/TRingTransient.java` (2D: 1 and 2), `examples/analytic/EcTSmCubeTransient.java` (3D: 2), `examples/analytic/SmPlateHoleStationary.java` (3D: 3); COMSOL 6.2.

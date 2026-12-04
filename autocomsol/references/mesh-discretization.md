@@ -13,11 +13,12 @@ model.component(comp).mesh("mesh1").run();
 ```
 
 - `mesh().create(tag)` meshes the component geometry in that component's dimension; the sequence has no dimension parameter.
-- `autoMeshSize(n)` takes an integer level applied to the whole sequence; the validated levels are 2 (`EcSquareStationary`), 3 (`TFinArrayStationary`) and 4 (`EcTSmCubeTransient`).
+- `autoMeshSize(n)` takes an integer level applied to the whole sequence; the validated levels are 2 (`EcSquareStationary`), 3 (`TmSlabNonlinear`) and 5 (`EcTSmCubeTransient`).
 - `run()` must be called before the study step; the mesh is never built implicitly by `study().run()`.
 - A sequence with no size control at all runs on the default element size, which is what the conduction-slab probe does.
+- `getNumElem()` right after `run()` reports the element count, so a size change can be priced without solving anything.
 
-Evidence: `examples/analytic/EcSquareStationary.java`, `TFinArrayStationary` (case removed in the 2026-12 cleanup), `examples/analytic/EcTSmCubeTransient.java`, `lab/probes/ProbeSuite.java` (unsized mesh), COMSOL 6.2.
+Evidence: `EcSquareStationary` (2), `TmSlabNonlinear` (3), `EcTSmCubeTransient` (5), `ProbeSuite` (unsized mesh); COMSOL 6.2.
 
 ## FreeTet, FreeTri and a child Size
 
@@ -49,16 +50,16 @@ mesh.run();
   wall cannot represent it. Refining both plate faces to 8 mm instead does reach 3.15, at 80k
   elements.
 - **Pick the entity that carries the gradient, not the edge that bounds it.** Putting the same
-  fine size on the rim *edges* (`geom("geom1", 1)`) leaves fan-shaped slivers between the fine
+  fine size on the rim _edges_ (`geom("geom1", 1)`) leaves fan-shaped slivers between the fine
   boundary and the coarse face interior; on 6.2 the nodal stress at the rim then came out wrong
-  (sigma_xx = -1.6 sigma and sigma_xy = -5.2 sigma at the corner node) on a mesh that looked
-  refined. The wall *face* grades into the volume and keeps element quality usable.
+  (sigma*xx = -1.6 sigma and sigma_xy = -5.2 sigma at the corner node) on a mesh that looked
+  refined. The wall \_face* grades into the volume and keeps element quality usable.
 - **Element order is part of the mesh budget.** First-order tets on the 8 mm mesh that reads
   Kt = 3.15 at the quadratic default read Kt = 1.68, plus a spurious 0.10 sigma_xy on the
   symmetry plane. Quadratic at a coarse size is cheaper than linear at a fine one, because the
   degree-of-freedom count is what the solver pays for.
 
-Evidence: `examples/analytic/SmPlateHoleStationary.java` (wall 2.5/3/5 mm on a 20 mm volume, one uniform 10 mm size, 8 mm plate faces with a 5 mm wall, and the 8 mm mesh at first order), `examples/analytic/EmwSlabSweepFrequency.java` (`hcurve`, `hgrad`), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (`FreeTri`), COMSOL 6.2, 2026-12-04.
+Evidence: `examples/analytic/SmPlateHoleStationary.java` (wall 2.5/3/5 mm on a 20 mm volume, one uniform 10 mm size, 8 mm plate faces with a 5 mm wall, and the 8 mm mesh at first order), `examples/analytic/EmwSlabSweepFrequency.java` (`hcurve`, `hgrad`); COMSOL 6.2, 2026-12-04.
 
 ## Element-size selection requires a geometry and a dimension
 
@@ -118,7 +119,7 @@ String readback = model.component(comp).sorder();
 - This knob changes the geometry/mesh shape functions only. It does not change the solution's interpolation order, which is the next section's `ShapeProperty`.
 - The mapping from this setting to the exported `.mphtxt` element types belongs to `results.md`; the only coupling from here is that the exported geometry element order follows `sorder`.
 
-Evidence: `EcHollowCylinderStationary` (case removed in the 2026-12 cleanup), `FieldDiscretizationDemonstration` (case removed in the 2026-12 cleanup) (readback), COMSOL 6.2.
+Evidence: the `sorder` values and the readback measured on 6.2, 2026-12-04.
 
 ## Physics shape order
 
@@ -146,7 +147,7 @@ System.out.println(Arrays.toString(sp.getAllowedPropertyValues("order_displaceme
 | LaminarFlow                                                   | `order_fluid`                    | single key; velocity and pressure share it                    |
 | BEM interfaces, Beam Envelopes                                | `shapeorder`, no `order_` prefix | `p11`, `p21`, `p22`, `p32`, `p33`, `p43`, `p44`, `p54`, `p55` |
 
-Evidence: `FieldDiscretizationDemonstration` (case removed in the 2026-12 cleanup) (contract for every interface family), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (numeric effect), COMSOL 6.2.
+Evidence: `ProbeSuite` (`physics.shape_order`, contract for every interface family), `SmPlateHoleStationary` (numeric effect of the order); COMSOL 6.2.
 
 ## Serendipity and curl codes
 
@@ -161,6 +162,6 @@ sp.set("order_electricfield", "2t2");
 - `s` means serendipity: on a simplex it equals the same-order Lagrange element, on a quad or hex it carries fewer interior nodes and therefore fewer degrees of freedom.
 - `t2` means curl type 2, the tangential-continuous `H(curl)` family used for the emw electric field; it differs from plain `2` even on a simplex. A 3D tet emw field has 894 degrees of freedom at `2` and 1341 at `2t2`.
 - The solver log prints "Geometry shape function: Quadratic Lagrange" for both `2` and `2t2`, so the log line cannot identify the family. Compare the degree-of-freedom count in `batch.log` instead.
-- Order and mesh size are chosen together through convergence: the error falls as O(h^(p+1)), so quadratic Lagrange on a coarse mesh already reaches machine precision for bending stresses (sigma_xx error 1e-10 at `hmax` 0.4) where linear Lagrange stays O(h) (error 0.6 on the same mesh).
+- Order and mesh size are chosen together: the error falls as O(h^(p+1)), so raising the order buys accuracy more cheaply than shrinking the elements. On `SmPlateHoleStationary` the quadratic 8 mm mesh reads Kt 3.15; the same mesh at first order reads 1.68.
 
-Evidence: `FieldDiscretizationDemonstration` (case removed in the 2026-12 cleanup) (codes and dof counts), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (convergence), COMSOL 6.2.
+Evidence: `ProbeSuite` (`physics.shape_order`, codes and readback), `SmPlateHoleStationary` (8 mm mesh, quadratic versus first order); the 3D `2` versus `2t2` degree-of-freedom counts measured on 6.2, 2026-12-04.

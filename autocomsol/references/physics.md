@@ -43,7 +43,7 @@ The names below fail at `create` time; the right-hand column is what the referen
 
 - Every replacement above is exercised by a bundled case; the unregistered names were rejected on the same 6.2 installation. For a string that is in no reference, probe it first (api-evidence.md) — that is the only authority for a new name.
 
-Evidence: registration probes on the ACDC and SolidMechanics registries; cases EcSquareStationary (ConductiveMedia), TCylinderStationary (HeatTransfer), SmPlateHoleStationary (SolidMechanics), EmwSlabSweepFrequency (ElectromagneticWaves); `Electrostatics` is registration-only, no bundled case; COMSOL 6.2.
+Evidence: registration probes on the ACDC and SolidMechanics registries; cases EcSquareStationary (ConductiveMedia), EcTCylinderStationary (HeatTransfer, SolidMechanics), EcTSmCubeTransient (HeatTransfer, SolidMechanics), EmwSlabSweepFrequency (ElectromagneticWaves); `Electrostatics` is registration-only, no bundled case; COMSOL 6.2.
 
 ## Electric boundary features: terminal and ground
 
@@ -84,7 +84,7 @@ model.component("comp1").physics("ht").feature("hf_conv").set("h", "h_conv");
 - The heat boundary pair is default-heavy: `T0`, `HeatFluxType`, `h` and `Text` all carry a value the model has to override — the property table at the end of this file lists the defaults.
 - Do not name a convection-coefficient parameter `h`: it is a COMSOL built-in and the solve fails with "Duplicate parameter/variable name"; `h_conv` is the validated name.
 
-Evidence: TFinArrayStationary (convective fin), TRingTransient (2D, dimension 1), EcTCylinderStationary, TCylinderStationary, COMSOL 6.2.
+Evidence: EcTSmCubeTransient (3D convective faces), TRingTransient (2D, dimension 1), EcTCylinderStationary; COMSOL 6.2.
 
 ## Structural constraints and loads
 
@@ -103,9 +103,8 @@ model.component("comp1").physics("solid").feature("bl1").set("FperArea", new Str
 
 - `LoadType` accepts `ForceArea`, `TotalForce`, `FollowerPressure`, `Resultant`; `FperArea` is a three-component string array and may reference coordinates (`"M_b*y/I_b"` gives a linear bending stress).
 - `Roller` constrains the normal displacement of the selected boundary, which is the symmetry constraint of a quarter model; `RigidMotionSuppression` is a domain feature (dimension `3`) to add when symmetry constraints alone leave a rigid mode, and its `contributingPoints` defaults to `automatic`.
-- On a 2D component the boundary features take dimension `1` — `SmCantileverBendingStationary` applies `Fixed` and `BoundaryLoad` on edges.
 
-Evidence: SmPlateHoleStationary (Roller, BoundaryLoad, RigidMotionSuppression), SmCantileverBendingStationary (2D edge load), SmCantileverEigenfrequency (Fixed), EcTSmCubeTransient (Roller pair), COMSOL 6.2.
+Evidence: SmPlateHoleStationary (Roller, BoundaryLoad, RigidMotionSuppression), SmCantileverEigenfrequency (Fixed), EcTSmCubeTransient (Roller pair); COMSOL 6.2.
 
 ## Convective flux ambient: `Text`, not `minput_temperature`
 
@@ -159,11 +158,11 @@ These expressions resolve as written in the reference cases; export the componen
 | `ec.normJ`                                     | current density magnitude                | EcSquareStationary                           |
 | `ec.Qrh`                                       | resistive (Joule) heat source            | EcTSmBusbarStationary                        |
 | `es.normE`                                     | electric field magnitude                 | tag map only, no bundled case                |
-| `T`                                            | temperature                              | TCylinderStationary                          |
+| `T`                                            | temperature                              | EcTSmCubeTransient, EcTCylinderStationary    |
 | `u`, `v`, `w`                                  | displacement components, no prefix       | SmCantileverEigenfrequency                   |
 | `solid.mises`, `solid.disp`                    | von Mises stress, displacement magnitude | SmPlateHoleStationary, EcTSmBusbarStationary |
-| `solid.sx`, `solid.sy`, `solid.sz`             | stress components, 3D                    | EcTSmCubeTransient                           |
-| `solid.SX`, `solid.SY`, `solid.SXY`            | stress components, 2D plane stress       | SmCantileverBendingStationary                |
+| `solid.sx`, `solid.sy`, `solid.sz`             | stress components, 3D                    | EcTSmCubeTransient, SmPlateHoleStationary    |
+| `solid.SX`, `solid.SY`, `solid.SXY`            | stress components, 2D plane stress       | measured on 6.2, 2026-12-04                  |
 | `emw.S11`, `emw.S21`, `emw.S11dB`, `emw.S21dB` | S-parameters, linear and dB              | EmwSlabSweepFrequency                        |
 
 ```java
@@ -188,7 +187,7 @@ legal codes depend on the interface family, and `component().sorder(...)` is a d
 
 ## Properties that are inert or default-heavy
 
-Read `getString(key)` on a freshly created feature to get the interface default; a `set` that writes that value changes nothing.
+Read `getString(key)` on a freshly created feature to get the interface default; a `set` that writes that value changes nothing. The read-back method is in `api-evidence.md`; the table below is the per-feature result.
 
 | Property                                                 | Default on 6.2          | Action                                                                     |
 | -------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------- |

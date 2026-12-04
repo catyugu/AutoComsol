@@ -51,9 +51,9 @@ ordering to match physics selection numbering.
 
 Surfaces produced by `Revolve` may have a non-rectangular parameter domain: a sampled
 `faceX` point can fall outside the domain and throw "Face parameter out of range"
-(validated on `TRevolveStationary`). When sampling many points across a face, wrap
-`faceX` in try/catch and skip out-of-range samples rather than letting one point abort
-the whole classification pass.
+(the `geometry.revolve` probe builds such a shell). When sampling many points across a
+face, wrap `faceX` in try/catch and skip out-of-range samples rather than letting one
+point abort the whole classification pass.
 
 ## Arrays and booleans change entity numbering
 
@@ -61,8 +61,7 @@ the whole classification pass.
   disjoint bodies**; `Union` with `intbnd="on"` merges them into connected domains while
   keeping internal boundaries. Entity numbering after these steps is never intuitive —
   probe `GeomInfo` (faces by sampled center coordinate, domains by bounding-box volume)
-  exactly as for any other geometry (validated on `TFinArrayStationary`, a case removed in
-  the 2026-12 cleanup).
+  exactly as for any other geometry; the `geometry.array` probe pins the count.
 - A symmetric load case is modeled with `Roller` on the symmetry faces. Where the roller
   plane meets the curved hole rim and the free surface, the nodal stress of the adjacent
   elements is unreliable — exclude a boundary layer around that corner from the

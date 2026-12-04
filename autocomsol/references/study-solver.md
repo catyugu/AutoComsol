@@ -53,12 +53,12 @@ Evidence: EcSquareStationary, TmSlabNonlinear (nonlinear material on a plain Sta
 
 The study type follows the physics question, not the module.
 
-| Study type       | Cases                                                                                                                                                                                                                             |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Stationary`     | EcSquareStationary, TCylinderStationary, TFinArrayStationary, TRevolveStationary, TmSlabNonlinear, SmPlateHoleStationary, SmCantileverBendingStationary, EcHollowCylinderStationary, EcTCylinderStationary, EcTSmBusbarStationary |
-| `Transient`      | TRingTransient, EcTSmCubeTransient                                                                                                                                                                                                |
-| `Eigenfrequency` | SmCantileverEigenfrequency                                                                                                                                                                                                        |
-| `Frequency`      | EmwSlabSweepFrequency                                                                                                                                                                                                             |
+| Study type       | Cases                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `Stationary`     | EcSquareStationary, EcTCylinderStationary, TmSlabNonlinear, SmPlateHoleStationary, EcTSmBusbarStationary |
+| `Transient`      | TRingTransient, EcTSmCubeTransient                                                                       |
+| `Eigenfrequency` | SmCantileverEigenfrequency                                                                               |
+| `Frequency`      | EmwSlabSweepFrequency                                                                                    |
 
 - Structurally identical models differ only in the step: the electro-thermal cylinder is `Stationary`, the electro-thermal-structural cube is `Transient`.
 

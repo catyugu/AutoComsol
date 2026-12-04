@@ -2,42 +2,41 @@
 
 Match the check to the claim, and make the check independent of the model that produced the number.
 
-### Choose the level proportional to the claim
+## Choose the level proportional to the claim
 
 Five levels cover everything from an API string to a coupled model; each answers a different question and costs more than the one before it.
 
-| Level | Question answered | Cost | Artefact |
-| --- | --- | --- | --- |
-| compile | does the source compile against the real API | seconds | `<Class>.class`, javac exit code |
-| API contract | does the string or key exist, what is its type, default, legal values | one probe process | `hasProperty`, `properties()`, `getString` output |
-| model structure | did geometry, mesh, and selection produce the intended entities | one probe or a geometry run | entity counts, `.mphtxt`, named-selection sizes |
-| small solve | does this API choice change the solution in the intended direction | minutes | a minimal analytic model, one exported scalar |
-| full integration | is the composed model right within tolerance | minutes to hours | the case CSV and its verification script |
+| Level            | Question answered                                                     | Cost                        | Artefact                                          |
+| ---------------- | --------------------------------------------------------------------- | --------------------------- | ------------------------------------------------- |
+| compile          | does the source compile against the real API                          | seconds                     | `<Class>.class`, javac exit code                  |
+| API contract     | does the string or key exist, what is its type, default, legal values | one probe process           | `hasProperty`, `properties()`, `getString` output |
+| model structure  | did geometry, mesh, and selection produce the intended entities       | one probe or a geometry run | entity counts, `.mphtxt`, named-selection sizes   |
+| small solve      | does this API choice change the solution in the intended direction    | minutes                     | a minimal analytic model, one exported scalar     |
+| full integration | is the composed model right within tolerance                          | minutes to hours            | the case CSV and its verification script          |
 
 - A claim about an API string needs contract plus a small solve, never the full case; a claim about the composed model needs the full case.
-- `FieldDiscretizationDemonstration` establishes the `order_*` contract, while `SmCantileverBendingStationary` shows the numerical effect of one order choice.
+- `ProbeSuite` establishes the `order_*` contract, while `SmPlateHoleStationary` shows the numerical effect of one order choice.
 - Define the acceptance threshold while designing the model, before the first batch run.
 - Running a level above what the claim needs adds wall time, not evidence.
 
-Evidence: `FieldDiscretizationDemonstration` and `SmCantileverBendingStationary`, COMSOL 6.2.
+Evidence: `ProbeSuite` (`physics.shape_order`), `SmPlateHoleStationary` (Kt 3.08 at quadratic versus 1.68 at first order); COMSOL 6.2.
 
-### Analytic versus physical tier
+## Analytic versus physical tier
 
 A case is analytic when an independent closed-form solution exists, and physical when acceptance has to rest on reasonableness instead.
 
-| Tier | Reference solution | Acceptance | Directory |
-| --- | --- | --- | --- |
-| analytic | closed-form field, Bessel or Fourier series, variable transform, Fabry-Pérot S-parameters | pointwise or shape comparison at a stated tolerance | `examples/analytic/` |
-| physical | none (complex geometry, or a build baseline) | imposed boundary values, field ranges, symmetry, conservation, constitutive identities, mesh convergence | `examples/physical/` |
+| Tier     | Reference solution                                                                        | Acceptance                                                                                               | Directory            |
+| -------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------- |
+| analytic | closed-form field, Bessel or Fourier series, variable transform, Fabry-Pérot S-parameters | pointwise or shape comparison at a stated tolerance                                                      | `examples/analytic/` |
+| physical | none (complex geometry, or a build baseline)                                              | imposed boundary values, field ranges, symmetry, conservation, constitutive identities, mesh convergence | `examples/physical/` |
 
 - Prefer the analytic tier whenever a solution is available; the physical tier is the fallback, not the default.
 - A new case with only a plausible-looking field belongs in `physical`, and its acceptance list must still be written down.
-- The API-demonstration examples carry no verification script and do not enter the sweep; they are not a third verification tier.
-- The tier is recorded once, in `lab/cases.py`, and decides which verification script the sweep runs.
+- The tier is recorded once, in the case registry, and decides which verification script runs.
 
-Evidence: `lab/cases.py` tiers, `examples/analytic` and `examples/physical`; COMSOL 6.2.
+Evidence: the analytic and physical tiers as exercised by `EcSquareStationary` and `EcTSmBusbarStationary`; COMSOL 6.2.
 
-### Independent-check strategies
+## Independent-check strategies
 
 Use the strongest available reference first, and add the cheaper invariants even when an analytic comparison exists.
 
@@ -55,11 +54,11 @@ checks.append(check("T_core_profile", dev.max() < 3.0, round(dev.max(), 3), "< 3
 - Check symmetry, conservation, and constitutive identities.
 - For discretization-sensitive results, compare two meshes instead of one.
 - The exported CSV is the check's input, so export the coordinates and fields the comparison needs.
-- The report gate is stricter than the checks: `emit_report` returns PASS only when the CSV is non-empty, contains no NaN or Inf, and every check is true.
+- The report gate is stricter than the checks: it returns PASS only when the CSV is non-empty, contains no NaN or Inf, and every check is true.
 
-Evidence: `lab/verification/common.py`, `ec_t_cylinder_stationary.py`; COMSOL 6.2.
+Evidence: `EcTCylinderStationary` (mid-plane profile and report gate), `SmPlateHoleStationary`; COMSOL 6.2.
 
-### Clean-zone pointwise comparison
+## Clean-zone pointwise comparison
 
 Compare the analytic profile only where its premises hold, and exclude the boundary layers by name in the script.
 
@@ -79,7 +78,7 @@ checks.append(check("sym_xy0", rel.max() <= 0.05, round(rel.max(), 4), "<= 0.05"
 
 Evidence: `SmPlateHoleStationary`; COMSOL 6.2.
 
-### Shape-ratio fits with a fitted base value
+## Shape-ratio fits with a fitted base value
 
 Fit the amplitude from the finite-element solution and compare only the profile shape, so a base-temperature error cannot masquerade as a shape error.
 
@@ -93,14 +92,14 @@ ratio_an = cosh_ratio(z[clean] - base_z)
 rel = np.abs(ratio_fe - ratio_an) / ratio_an
 ```
 
-- The fitted base value is still bounded: on `TFinArrayStationary` it must land inside 0.95-1.05 of `T0 - Tinf`.
+- Bound the fitted base value as well: it must land inside 0.95-1.05 of the imposed temperature rise, otherwise the fit is absorbing a boundary error.
 - Fit only the amplitude; a shifted or scaled analytic profile is no longer the analytic profile.
 - Design the case so the premise holds: low Biot number across the fin, and `mL` between 1 and 2 so the fin cools without over-cooling.
 - Explicit downgrade trigger: if the shape mismatch exceeds about 15% even after the low-Bi design, the case moves to the physical tier with imposed-boundary, monotonicity, and range checks only.
 
-Evidence: `TFinArrayStationary` (isolated-fin cosh profile, 8% clean-zone tolerance), COMSOL 6.2.
+Evidence: an isolated-fin cosh profile measured on 6.2, 2026-12-04 (8% clean-zone tolerance).
 
-### Degenerate-pair eigenvalue checks
+## Degenerate-pair eigenvalue checks
 
 For a square-section cantilever, assert the two lowest eigenfrequencies equal the analytic fundamental and identify each mode's bending axis from the exported field.
 
@@ -122,7 +121,7 @@ checks.append(check("shape_identified", axes[0] != axes[1], axes, "orthogonal be
 
 Evidence: `SmCantileverEigenfrequency`; COMSOL 6.2.
 
-### Test the premise, not the threshold
+## Test the premise, not the threshold
 
 When a check lands near its tolerance, measure the premise the analytic solution assumes before relaxing anything.
 
@@ -133,7 +132,7 @@ When a check lands near its tolerance, measure the premise the analytic solution
 
 Evidence: `EcTCylinderStationary` (`r2 = 0.3 m`, `L` changed from 1 m to 2 m), COMSOL 6.2.
 
-### Volume averages are not arithmetic node means
+## Volume averages are not arithmetic node means
 
 The arithmetic mean of sampled field values is not a volume average, and the difference is first order on a non-uniform mesh.
 
@@ -146,9 +145,9 @@ The arithmetic mean of sampled field values is not a volume average, and the dif
 - Reserve plain means for quantities that are constant by construction: an imposed Dirichlet value, or a boundary flux that is uniform by symmetry.
 - A face mean over nodes is legitimate when symmetry makes the face value uniform; that reason, not the fact that a face is a surface, is what licenses it.
 
-Evidence: `TFinArrayStationary` (`av_temperature` check), the 1D slab face mean in `ProbeSuite`; COMSOL 6.2.
+Evidence: `EcTSmCubeTransient`, `ProbeSuite` (1D slab face mean); COMSOL 6.2, 2026-12-04.
 
-### Export deliberately
+## Export deliberately
 
 Export the values the check will consume, at the entity dimension and dataset where they are defined.
 
@@ -163,11 +162,11 @@ model.result().export("data1").run();
 - Export values valid for the selected dataset and entity dimension; do not use a global evaluation for a domain-only expression.
 - Save enough coordinates, time values, domain identifiers, and fields to reproduce the check offline.
 - On a 3D solution a `Data` export expands to every mesh node (times every frequency), and its columns are ordered expression-major.
-- Derived values that build and serialize can still return an empty table in batch; compute the average offline from the exported field instead.
+- A derived value that builds and serializes can still return zeros in batch; use a coupling operator when the check needs an integral or an average.
 
-Evidence: `TFinArrayStationary`, `EmwSlabSweepFrequency`, the derived-value batch finding in `results.md`; COMSOL 6.2.
+Evidence: `EcTSmCubeTransient`, `EmwSlabSweepFrequency`; COMSOL 6.2.
 
-### A clean solve can still be a wrong model
+## A clean solve can still be a wrong model
 
 A zero exit code and a plausible field do not prove the model; the failure modes below all solve cleanly and raise no warning.
 

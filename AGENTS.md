@@ -15,7 +15,8 @@ AutoComsol 不是仿真软件，也不是 COMSOL 的二次封装，而是一个�
 ## 单一事实源
 
 - 一条知识只写一处：API 用法进 `references/` 的主题文件，案例只演示组合。
-- 每条 recipe 四段：语义、最小用法、非显然的约束、验证证据（探针或案例 + 日期 + COMSOL 版本）。
+- 每条知识写清语义、最小用法、非显然的约束和验证证据（探针或案例 + 日期 + COMSOL 版本）。
+  简单 API 用表格式条目承载；只有复杂或易错的能力才展开成完整小节。
 - 案例源码只在 `autocomsol/references/examples/` 存在一份；`lab/` 直接编译它。
 - 案例清单的唯一来源是 `lab/cases.py`。
 - 不写月度台账、证据索引、命令抄本：结论进 recipe，过程交给 git 历史。
@@ -33,13 +34,17 @@ AutoComsol 不是仿真软件，也不是 COMSOL 的二次封装，而是一个�
 - 契约层（`hasProperty` / `getAllowedPropertyValues` / `getString`）证存在与默认值；
   行为层（有解析解的最小模型）证有效性。契约层合法不等于生效。
 - 探针结论先写进对应 recipe，探针本身可以删除。
+- 断言要证事实本身：比较 `getNDomains() == 1`，不要比较数组长度；`NaN` 参与的
+  `Math.abs(x) > tol` 恒为假，写成 `!(Math.abs(x) <= tol)`。
 
 ## 回归
 
 - 唯一入口：`uv run python lab/run.py sweep`（环境细节见 `lab/README.md`）。
-- 每次运行清空运行目录；PASS = 本次 batch 退出码 0 + 日志无错误标志 + 导出文件存在 +
+- 每次运行清空运行目录；PASS = 本次 batch 退出码 0 + 日志无错误条目 + 声明的产物全部存在 +
   验证脚本 PASS。任何一项缺失都算 FAIL，不复用上一次的产物。
-- 日常回归覆盖轻量案例；重型集成案例单独跑，不阻塞 API 知识修改。
+- COMSOL 在 Java 异常后仍返回 0，只在 batch log 里写 `/*****Error********/`；判 PASS 必须扫
+  这个条目，不能只看退出码。
+- 重型集成案例在 `lab/cases.py` 里标 `heavy`，默认 sweep 跳过；`sweep --all` 覆盖全部。
 
 ## 文档
 

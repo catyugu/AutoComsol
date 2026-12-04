@@ -93,7 +93,7 @@ public class ApiProbes {
 - One probe per string, each catching `Throwable`, each printing its own `<NAME>_OK` or `<NAME>_FAIL: <exception>`.
 - Compile with the bundled javac and run once through `comsolbatch`; read the verdicts from stdout, not from the exit code alone.
 - Delete the scratch class once the conclusion is written into the reference; it must not enter the case list.
-- A fact that will outlive the session belongs in `lab/probes/ProbeSuite.java`, which runs every probe in one COMSOL process and is invoked by `uv run python lab/run.py probes`.
+- A fact that will outlive the session belongs in the shared probe suite, which runs every probe in one COMSOL process; the probe's conclusion goes into the reference topic and the probe may be deleted.
 
 Evidence: probe classes `SelectionProbe`, `NamedSelectionHeatProbe`, and the lasting `ProbeSuite`; COMSOL 6.2.
 
@@ -126,7 +126,7 @@ f.getString("Text");                          // current value, default if never
 - Set the two candidates far apart (100 K here), otherwise a mesh or tolerance effect can mimic the answer.
 - `properties()` listing a key, and `set()` accepting it, are the exact conditions under which this trap is invisible.
 
-Evidence: `HeatFluxBoundary` probe (six configurations, 2026-09-19) and `TFinArrayStationary`; COMSOL 6.2.
+Evidence: `HeatFluxBoundary` probe (six configurations, 2026-09-19); COMSOL 6.2.
 
 ## Default-value determination
 
@@ -156,7 +156,7 @@ hf.getString("Text");                          // 293.15 K       -> write it
 - Re-read after switching an enum key: a default can depend on another key's current choice, so a value read before the switch is not the value in force after it.
 - Deleting a `set` needs a behaviour run on the analytic case plus the full regression; the contract read alone cannot tell an inert property from an effective one.
 
-Evidence: contract probe (2026-09-19), `TFinArrayStationary`; COMSOL 6.2.
+Evidence: default-read probe of every property in the table (2026-09-19); COMSOL 6.2.
 
 ## Downgrade when a new string fails
 
