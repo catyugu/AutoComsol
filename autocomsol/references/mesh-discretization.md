@@ -39,7 +39,7 @@ mesh.run();
 - The `Size` node is created on the mesher feature (`ftet.create(...)`), not on the sequence; several `Size` children may hang off the same mesher.
 - `custom="on"` activates the overrides; every validated `Size` sets it.
 - `hmax` and `hmin` are lengths and take expression strings with units; `hcurve` (curvature resolution) and `hgrad` (maximum growth rate) are dimensionless doubles.
-- A `Size` with no selection applies to the whole sequence; a second `Size` with a selection refines only those entities (`SmPlateHoleStationary` refines only the hole wall of an otherwise coarse plate, `SmCantileverEigenfrequency` uses one global size only).
+- A `Size` with no selection applies to the whole sequence; a second `Size` on the same mesher, with a selection, refines only those entities (`SmPlateHoleStationary` refines only the hole wall of an otherwise coarse plate, `SmCantileverEigenfrequency` uses one global size only).
 - `hmin` is optional: a local refinement may set `hmax` alone.
 - `mesh("mesh1").getNumElem()` returns the element count straight after `run()`, before any
   study, and it equals the "Number of elements" line of the batch log. Print it to see what a
@@ -52,8 +52,8 @@ mesh.run();
 - **Pick the entity that carries the gradient, not the edge that bounds it.** Putting the same
   fine size on the rim _edges_ (`geom("geom1", 1)`) leaves fan-shaped slivers between the fine
   boundary and the coarse face interior; on 6.2 the nodal stress at the rim then came out wrong
-  (sigma*xx = -1.6 sigma and sigma_xy = -5.2 sigma at the corner node) on a mesh that looked
-  refined. The wall \_face* grades into the volume and keeps element quality usable.
+  (sigma_xx = -1.6 sigma and sigma_xy = -5.2 sigma at the corner node) on a mesh that looked
+  refined. The wall face grades into the volume and keeps element quality usable.
 - **Element order is part of the mesh budget.** First-order tets on the 8 mm mesh that reads
   Kt = 3.15 at the quadratic default read Kt = 1.68, plus a spurious 0.10 sigma_xy on the
   symmetry plane. Quadratic at a coarse size is cheaper than linear at a fine one, because the
@@ -61,9 +61,16 @@ mesh.run();
 
 Evidence: `examples/analytic/SmPlateHoleStationary.java` (wall 2.5/3/5 mm on a 20 mm volume, one uniform 10 mm size, 8 mm plate faces with a 5 mm wall, and the 8 mm mesh at first order), `examples/analytic/EmwSlabSweepFrequency.java` (`hcurve`, `hgrad`); COMSOL 6.2, 2026-12-04.
 
-## Element-size selection requires a geometry and a dimension
+## Element-size selection: named or explicit ids
 
-A local size selection must state the entity dimension and the entity ids.
+A local `Size` is a child of the mesher, and its selection takes either a named selection or explicit entity ids.
+
+```java
+MeshFeature wall = ftet.create("size_wall", "Size");
+wall.selection().named("hole");      // follows a geometry rebuild
+wall.set("custom", "on");
+wall.set("hmax", "0.0025[m]");
+```
 
 ```java
 MeshFeature slabSize = ftet.create("size2", "Size");
@@ -72,16 +79,13 @@ slabSize.set("custom", "on");
 slabSize.set("hmax", "mh_slab");
 ```
 
-- `selection().set(int[])` alone fails with "No entity dimension specified"; give `.geom("geom1", <dim>)`.
-- Validated dimensions: 3 for domains and 2 for faces in a 3D model.
-- A `Size` selection bound through `.named(...)` did **not** restrict the refinement on 6.2: the size
-  applied to the whole model (a 3 mm face size turned an 80k-element mesh into 750k). Take the ids
-  from a spatial selection (`slabBox.entities()`) instead. `IdenticalMesh` groups are different and
-  do accept `.named(...)`.
-- The explicit ids therefore come from a selection, not from a guess; keep the selection as the
-  source of truth and read its entities at build time.
+- `named()` lives on the local selection itself; it is not available after `.geom(...)`, which returns the plain `Selection` interface. A named binding therefore needs no dimension argument.
+- Explicit ids need `.geom("geom1", <dim>)`: `selection().set(int[])` alone fails with "No entity dimension specified". Validated dimensions are 3 for domains and 2 for faces in a 3D model.
+- The named binding re-resolves when the geometry is rebuilt. On a 0.1 m block, a named 2 mm face size produced 52588 elements, exactly the explicit-id result, against 16555 for the coarse volume and 638599 for 3 mm everywhere.
+- The binding must sit on the mesher's `Size`. A `Size` created on the mesh sequence (`mesh("mesh1").create("size1", "Size")`) with the same named selection did not refine at all: its element count equalled the coarse volume (16555). Placement, not the named selection, changes the behaviour; the earlier whole-model refinement was not reproduced with this sequence-level form.
+- Take explicit ids from a selection rather than a guess; the selection remains the intent even when its ids are read at build time.
 
-Evidence: `examples/analytic/EmwSlabSweepFrequency.java` (domain refinement via Box ids), `examples/analytic/SmPlateHoleStationary.java`, COMSOL 6.2.
+Evidence: `ProbeSuite` (`mesh.named_size`: base 16555, named local 52588, 3 mm global 638599), `examples/analytic/SmPlateHoleStationary.java` (named wall refinement, 13720 elements), `examples/analytic/EmwSlabSweepFrequency.java` (domain refinement via Box ids), COMSOL 6.2, 2026-12-04.
 
 ## IdenticalMesh for periodic pairs
 
@@ -162,6 +166,13 @@ sp.set("order_electricfield", "2t2");
 - `s` means serendipity: on a simplex it equals the same-order Lagrange element, on a quad or hex it carries fewer interior nodes and therefore fewer degrees of freedom.
 - `t2` means curl type 2, the tangential-continuous `H(curl)` family used for the emw electric field; it differs from plain `2` even on a simplex. A 3D tet emw field has 894 degrees of freedom at `2` and 1341 at `2t2`.
 - The solver log prints "Geometry shape function: Quadratic Lagrange" for both `2` and `2t2`, so the log line cannot identify the family. Compare the degree-of-freedom count in `batch.log` instead.
-- Order and mesh size are chosen together: the error falls as O(h^(p+1)), so raising the order buys accuracy more cheaply than shrinking the elements. On `SmPlateHoleStationary` the quadratic 8 mm mesh reads Kt 3.15; the same mesh at first order reads 1.68.
+- Order and mesh size are chosen together. For a smooth solution the energy-norm error falls as
+  `O(h^p)` and the `L2` error as `O(h^(p+1))` for degree `p`, so raising the order buys accuracy
+  faster than shrinking the elements only while the solution is regular at that scale. A stress
+  peak at a hole rim is not smooth: the singularity limits the observed order, and a pointwise peak
+  also depends on where the field is sampled. The quadratic-versus-linear comparison on one mesh is
+  evidence for that model, not a measured convergence rate.
+- On `SmPlateHoleStationary` the quadratic 8 mm mesh reads Kt 3.15; the same mesh at first order
+  reads 1.68.
 
 Evidence: `ProbeSuite` (`physics.shape_order`, codes and readback), `SmPlateHoleStationary` (8 mm mesh, quadratic versus first order); the 3D `2` versus `2t2` degree-of-freedom counts measured on 6.2, 2026-12-04.

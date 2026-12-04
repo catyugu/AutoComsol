@@ -1,10 +1,29 @@
 # API evidence before writing a case
 
-A COMSOL API string is a runtime registry key, so it has to be read out of the installation rather than recalled.
+A COMSOL API string is a runtime registry key, so it has to come from a source that knows the registry rather than from memory.
+
+## Start with the Java COMSOL generates
+
+The cheapest authoritative answer to "how is this called" is a Java file COMSOL itself generated from a working model.
+
+| Route                        | What it gives                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| Save as Model File for Java  | the full build sequence of the open model: geometry, selections, physics, mesh, study, exports |
+| Record Code                  | every GUI operation performed while recording, as Java, in the order the GUI applies it        |
+| Record Method                | the same calls wrapped as a reusable model method                                              |
+| Compact History              | removes redundant history entries before an export, so the file reflects the final model state |
+| Programming Reference Manual | documented method names, argument types, and call order                                        |
+| Java API reference           | the interface and class signatures behind those methods                                        |
+
+- Build a minimal model in the Desktop, save it as a Model File for Java, and read the generated sequence. It carries the property keys and the call order the GUI itself uses.
+- Record Code is the shortest route for a sequence that depends on earlier state (selection before physics, mesh before study); Record Method does the same for a method body.
+- Compact the history first when the model was edited heavily, or the export replays every intermediate operation.
+- Generated code is a hypothesis for your own model, not a template: it writes absolute tags, GUI defaults, and redundant `set` calls. Compile and run it once, then keep only what your case needs.
+- These are the vendor-documented routes. This repository validates strings headlessly, through the fallbacks below; a generated file that was never compiled here is not yet local evidence.
 
 ## Jar class listing for existence
 
-List the installation jars to learn which operators exist, before spending any solve time on a guessed string.
+When no Desktop session is available, list the installation jars to learn which operators exist before spending any solve time on a guessed string.
 
 ```bash
 COMSOL_ROOT="D:/Program Files/COMSOL/COMSOL62/Multiphysics"
@@ -18,7 +37,7 @@ unzip -l "$COMSOL_ROOT/plugins/com.comsol.model_1.0.0.jar" | grep -iE 'StudyStep
 - `com.comsol.geommesh` holds the `Op*` geometry operators, `com.comsol.api` the interfaces, exports, and derived values, `com.comsol.model` the study-step implementations.
 - The listing shows `OpArray` and no `OpPattern`, which is why the geometry string is `Array` and not `Pattern`.
 - A class proves an operator exists, not that the `op="..."` string you plan to write is the registered one.
-- The listing is the cheapest step and is never sufficient on its own; follow it with the serialized-model step below.
+- The listing is the cheapest headless step and is never sufficient on its own; follow it with the serialized-model step below.
 
 Evidence: `com.comsol.geommesh_1.0.0.jar` listing and `forced_air_cooling_with_heat_sink.mph` mining (2026-08-16); COMSOL 6.2.
 
@@ -140,23 +159,11 @@ hf.getString("HeatFluxType");                  // GeneralInwardHeatFlux -> write
 hf.getString("Text");                          // 293.15 K       -> write it
 ```
 
-| Property                                                 | Default                           | Write it                                 |
-| -------------------------------------------------------- | --------------------------------- | ---------------------------------------- |
-| `HeatFluxBoundary.HeatTransferCoefficientType`           | `UserDef`                         | no                                       |
-| `HeatFluxBoundary.HeatFluxType`                          | `GeneralInwardHeatFlux`           | yes                                      |
-| `HeatFluxBoundary.h`                                     | 0                                 | yes                                      |
-| `HeatFluxBoundary.Text`                                  | 293.15 K                          | yes                                      |
-| `TemperatureBoundary.T0_src`                             | `userdef`                         | no                                       |
-| `TemperatureBoundary.T0`                                 | 293.15 K                          | yes                                      |
-| `ThermalExpansion.alpha_mat`                             | `from_mat`                        | no                                       |
-| `ThermalExpansion.minput_strainreferencetemperature_src` | `fromCommonDef`                   | yes, unless the common default is wanted |
-| `Union.intbnd`                                           | `on`                              | no                                       |
-| emw `Port` `SlitType` / `PortOrientation` / `InputType`  | `PECBacked` / `ForwardPort` / `E` | no                                       |
-
 - Re-read after switching an enum key: a default can depend on another key's current choice, so a value read before the switch is not the value in force after it.
+- The per-feature defaults and the sets worth keeping are in physics.md; this file only establishes how to read them.
 - Deleting a `set` needs a behaviour run on the analytic case plus the full regression; the contract read alone cannot tell an inert property from an effective one.
 
-Evidence: default-read probe of every property in the table (2026-09-19); COMSOL 6.2.
+Evidence: default-read probes of every feature in physics.md; COMSOL 6.2.
 
 ## Downgrade when a new string fails
 
@@ -185,7 +192,7 @@ Collect evidence before writing the string into a case in any of these situation
 4. Several candidate names exist for one concept: `Array` versus `Pattern`, `Eigenfrequency` versus `Eigenvalue`, `HeatTransfer` versus `HeatTransferInSolids`.
 
 - When two candidates are plausible, probe both and record the rejected one as a pitfall.
-- The cost order is fixed: jar listing, then official-model mining, then a probe; skip a step only when the previous one already answered the question.
+- The cost order is fixed: generated Java or the manual (a working call sequence, when a Desktop is available), then jar listing, then official-model mining, then a probe; skip a step only when the previous one already answered the question.
 - A physics fact and an API fact are separate claims: the recipe holds the physics, this file holds how the string was established.
 
 Evidence: `physics.md` pitfalls; COMSOL 6.2.

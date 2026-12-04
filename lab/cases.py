@@ -11,6 +11,10 @@ Adding a case means three things and nothing else: a Java reference under
 tier:
     analytic   closed-form reference solution (strongest independent check)
     physical   runnability / physical-reasonableness checks only
+
+heavy:
+    true for integration cases whose solve dominates the sweep (minutes and
+    several GB). The default sweep skips them; ``sweep --all`` runs them.
 """
 
 from dataclasses import dataclass
@@ -22,13 +26,16 @@ class Case:
     tier: str
     # Extra files the Java main writes after args[0] (mph) and args[1] (field.csv).
     extra_outputs: tuple[str, ...] = ()
+    heavy: bool = False
 
 
 CASES = {
     # analytic: closed-form check
     "EcSquareStationary": Case("ec_square_stationary.py", "analytic"),
     "EcTCylinderStationary": Case("ec_t_cylinder_stationary.py", "analytic"),
-    "EcTSmCubeTransient": Case("ec_tsm_cube_transient.py", "analytic"),
+    "EcTSmCubeTransient": Case(
+        "ec_tsm_cube_transient.py", "analytic", ("averages.csv",), heavy=True
+    ),
     "EmwSlabSweepFrequency": Case("emw_slab_sweep_frequency.py", "analytic"),
     "SmCantileverEigenfrequency": Case(
         "sm_cantilever_eigenfrequency.py", "analytic", ("modes.csv",)

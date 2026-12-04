@@ -9,13 +9,18 @@ Usage:
     python run.py compile                          compile every example
     python run.py run <Class> <run-dir> [args...]  run an already compiled class
     python run.py all <Class> <run-dir> [args...]  compile then run
-    python run.py sweep [--keys K1,K2]             compile, run, verify every case
+    python run.py sweep [--all] [--keys K1,K2]     compile, run, verify cases
     python run.py probes                           compile and run the API probes
 
 Contract for a Java model's ``main``: args[0] is the MPH path to save, args[1]
 the field CSV path; any further args are case-specific extra outputs. The
 runner always passes absolute paths inside a fresh run directory, so a failed
 run can never be reported as a pass from a previous run's artifacts.
+
+A pass means all of: the batch exit code is 0, the batch log carries no error
+banner, every declared artifact exists, and the verification (for a case) or
+the suite verdict (for the probes) passes. ``batch_failures`` is the only place
+that decision is made.
 
 Environment:
     COMSOL_COMPILE / COMSOL_BATCH   command paths (default: found on PATH)
@@ -42,6 +47,11 @@ RUNS_ROOT = LAB / "runs"
 VERIFICATION = LAB / "verification"
 
 TIMEOUT_SEC = 600
+
+# comsolbatch reports a Java exception, a rejected API call, or a failed study
+# through this banner and still exits 0. The banner is the log gate; the word
+# "error" alone is not, because "error estimates" is ordinary solver output.
+ERROR_BANNER = "/*****Error********/"
 
 # Solver cores for one batch process. Cases still run one at a time: the largest
 # needs ~4 GB resident, so parallel cases would contend for memory. An explicit
@@ -135,6 +145,14 @@ def compile_probes():
     )
 
 
+def batch_log_status(batch_log):
+    """Return "clean", "error banner", or "batch log missing" for one run."""
+    if not batch_log.exists():
+        return "batch log missing"
+    text = batch_log.read_text(encoding="utf-8", errors="replace")
+    return "error banner" if ERROR_BANNER in text else "clean"
+
+
 def run_batch(
     class_name,
     run_dir,
@@ -143,13 +161,23 @@ def run_batch(
     np=COMSOL_NP,
     build_dir=BUILD_EXAMPLES,
 ):
-    """Run one compiled class with comsolbatch; returns (rc, status)."""
+    """Run one compiled class with comsolbatch; returns (rc, status).
+
+    ``status`` records the facts a pass decision needs: the process exit code,
+    the log gate, and which caller-declared artefacts this run did not write.
+    """
     _, batch_cmd = comsol_commands()
     run_dir = Path(run_dir).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
     class_file = Path(build_dir) / f"{class_name}.class"
     if not class_file.exists():
-        return 2, {"class": class_name, "batch_rc": 2, "log_flags": "class missing"}
+        return 2, {
+            "class": class_name,
+            "batch_rc": 2,
+            "log_status": "class missing",
+            "missing_artifacts": [],
+            "elapsed_sec": 0.0,
+        }
 
     if not args:
         args = [str(run_dir / f"{class_name}.mph"), str(run_dir / "field.csv")]
@@ -180,33 +208,27 @@ def run_batch(
     (run_dir / "run.stdout.log").write_text(proc.stdout or "", encoding="utf-8")
     (run_dir / "run.stderr.log").write_text(proc.stderr or "", encoding="utf-8")
 
-    flags = "clean"
-    if batch_log.exists():
-        text = batch_log.read_text(encoding="utf-8", errors="replace").lower()
-        # "error estimates" is ordinary solver output, not a failure.
-        markers = (
-            "error running",
-            "exception",
-            " failed",
-            "failed to",
-            "diverged",
-            "out of memory",
-            "license",
-        )
-        if any(marker in text for marker in markers):
-            flags = "error_present"
-    else:
-        flags = "batch log missing"
-
     status = {
         "class": class_name,
         "batch_rc": proc.returncode,
         "elapsed_sec": round(time.time() - started, 1),
-        "mph_exists": any(p.suffix == ".mph" for p in run_dir.iterdir()),
-        "log_flags": flags,
+        "log_status": batch_log_status(batch_log),
+        "missing_artifacts": [Path(a).name for a in args if not Path(a).exists()],
     }
     (run_dir / "status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
     return proc.returncode, status
+
+
+def batch_failures(status):
+    """Return every reason this batch run cannot count as a pass."""
+    reasons = []
+    if status["batch_rc"] != 0:
+        reasons.append(f"batch exit {status['batch_rc']}")
+    if status["log_status"] != "clean":
+        reasons.append(status["log_status"])
+    if status["missing_artifacts"]:
+        reasons.append("missing " + ", ".join(status["missing_artifacts"]))
+    return reasons
 
 
 def lab_python():
@@ -256,23 +278,17 @@ def run_case(key):
     args += [str(run_dir / name) for name in case.extra_outputs]
 
     started = time.time()
-    rc, status = run_batch(key, run_dir, args)
+    _, status = run_batch(key, run_dir, args)
     elapsed = round(time.time() - started, 1)
     csv_path = run_dir / "field.csv"
 
-    reasons = []
-    if rc != 0:
-        reasons.append(f"batch exit {rc}")
-    if status["log_flags"] != "clean":
-        reasons.append(status["log_flags"])
-    if not csv_path.exists():
-        reasons.append("field.csv missing")
+    reasons = batch_failures(status)
 
     row = {
         "key": key,
         "tier": case.tier,
-        "batch_rc": rc,
-        "log_flags": status["log_flags"],
+        "batch_rc": status["batch_rc"],
+        "log_status": status["log_status"],
         "elapsed_sec": elapsed,
     }
     if reasons:
@@ -293,12 +309,13 @@ def run_case(key):
     return row
 
 
-def write_summary(rows):
+def write_summary(rows, skipped):
     passed = sum(1 for r in rows if r["status"] == "PASS")
     summary = {
         "aggregate_status": "PASS" if passed == len(rows) else "FAIL",
         "pass": passed,
         "total": len(rows),
+        "skipped_heavy": skipped,
         "cases": rows,
     }
     (RUNS_ROOT / "aggregate-summary.json").write_text(
@@ -309,35 +326,46 @@ def write_summary(rows):
         "",
         f"**{summary['aggregate_status']}** — {passed}/{len(rows)} PASS",
         "",
-        "| case | tier | status | checks | batch | flags | sec | reason |",
+        "| case | tier | status | checks | batch | log | sec | reason |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
         lines.append(
             f"| {r['key']} | {r['tier']} | {r['status']} | {r['checks']} | "
-            f"{r['batch_rc']} | {r['log_flags']} | {r['elapsed_sec']} | {r['reason'] or '-'} |"
+            f"{r['batch_rc']} | {r['log_status']} | {r['elapsed_sec']} | {r['reason'] or '-'} |"
         )
+    if skipped:
+        lines += ["", f"Skipped heavy cases (run `sweep --all`): {', '.join(skipped)}"]
     (RUNS_ROOT / "aggregate-summary.md").write_text(
         "\n".join(lines) + "\n", encoding="utf-8"
     )
     return summary
 
 
-def sweep(keys=None):
+def sweep(keys=None, run_all=False):
+    if keys and run_all:
+        sys.exit("ERROR: use either --keys or --all, not both")
     if keys:
         unknown = [k for k in keys if k not in CASES]
         if unknown:
             sys.exit(f"ERROR: unknown cases {unknown}; known: {sorted(CASES)}")
         order = [k for k in CASES if k in keys]
-    else:
+        skipped = []
+    elif run_all:
         order = list(CASES)
+        skipped = []
+    else:
+        order = [k for k, case in CASES.items() if not case.heavy]
+        skipped = [k for k, case in CASES.items() if case.heavy]
 
     if compile_examples() != 0:
         print("[sweep] compile failed; no case was run", file=sys.stderr)
         return 1
 
+    for key in skipped:
+        print(f"[sweep] skip heavy {key} (use --all)")
     rows = [run_case(key) for key in order]
-    summary = write_summary(rows)
+    summary = write_summary(rows, skipped)
     print(f"[sweep] {summary['pass']}/{summary['total']} PASS")
     return 0 if summary["aggregate_status"] == "PASS" else 1
 
@@ -350,23 +378,49 @@ def probes():
     run_dir = RUNS_ROOT / "probes"
     shutil.rmtree(run_dir, ignore_errors=True)
     run_dir.mkdir(parents=True)
-    rc, status = run_batch(
+    _, status = run_batch(
         "ProbeSuite",
         run_dir,
         [
-            str(run_dir / "probes.mph"),
             str(run_dir / "heat.csv"),
             str(run_dir / "heat.png"),
         ],
         build_dir=BUILD_PROBES,
     )
     stdout = (run_dir / "run.stdout.log").read_text(encoding="utf-8", errors="replace")
-    for line in stdout.splitlines():
-        if line.startswith("PROBE ") and " FAIL " in line:
-            print(f"[probes] {line}", file=sys.stderr)
-    ok = rc == 0 and "PROBES PASS" in stdout
+    failed = [
+        line
+        for line in stdout.splitlines()
+        if line.startswith("PROBE ") and " FAIL " in line
+    ]
+    for line in failed:
+        print(f"[probes] {line}", file=sys.stderr)
+    reasons = batch_failures(status)
+    if failed:
+        reasons.append(f"{len(failed)} probe(s) failed")
+    if "PROBES PASS" not in stdout:
+        reasons.append("probe suite did not print PROBES PASS")
+    ok = not reasons
     print(f"[probes] {'PASS' if ok else 'FAIL'} ({status['elapsed_sec']}s)")
+    if not ok:
+        print(f"[probes] {'; '.join(reasons)}", file=sys.stderr)
     return 0 if ok else 1
+
+
+def parse_sweep_flags(argv):
+    keys = None
+    run_all = False
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--all":
+            run_all = True
+            i += 1
+        elif argv[i] == "--keys" and i + 1 < len(argv):
+            keys = [k.strip() for k in argv[i + 1].split(",") if k.strip()]
+            i += 2
+        else:
+            sys.exit(f"unknown sweep option: {argv[i]}")
+    return keys, run_all
 
 
 def main(argv):
@@ -387,17 +441,16 @@ def main(argv):
         class_name, run_dir, args = argv[2], argv[3], argv[4:]
         if action == "all" and compile_examples() != 0:
             return 1
-        rc, status = run_batch(class_name, run_dir, args)
+        _, status = run_batch(class_name, run_dir, args)
         print(json.dumps(status, indent=2))
-        return 0 if rc == 0 else 1
+        reasons = batch_failures(status)
+        if reasons:
+            print(f"[run] FAIL: {'; '.join(reasons)}", file=sys.stderr)
+        return 0 if not reasons else 1
 
     if action == "sweep":
-        keys = None
-        if len(argv) > 3 and argv[2] == "--keys":
-            keys = [k.strip() for k in argv[3].split(",") if k.strip()]
-        elif len(argv) > 2:
-            sys.exit(f"unknown sweep option: {argv[2]}")
-        return sweep(keys)
+        keys, run_all = parse_sweep_flags(argv[2:])
+        return sweep(keys, run_all)
 
     sys.exit(f"unknown action: {action}")
 

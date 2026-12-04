@@ -1,7 +1,9 @@
 import com.comsol.model.Model;
 import com.comsol.model.SelectionFeature;
 import com.comsol.model.util.ModelUtil;
+import java.io.PrintWriter;
 import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * Transient electric-thermal-structural coupling in a cube: a 1D slab in disguise.
@@ -12,8 +14,11 @@ import java.util.Arrays;
  * plus a Fourier cosine series with Robin eigenvalues; the clamped-bar stress follows the volume
  * average temperature, sigma_x = -E alpha (<T> - Tref).
  *
- * <p>The two x faces are box selections bound by name, and the single domain is published by the
- * block feature and reused by the thermal-expansion coupling and the rigid-motion constraint.
+ * <p>The two x faces are box selections bound by name, the single domain is published by the block
+ * feature and reused by the thermal-expansion coupling and the rigid-motion constraint, and an
+ * Average coupling operator supplies the volume average temperature and stress. The averages are
+ * written per time step from an EvalGlobal node: the volume average is what the clamped-bar stress
+ * follows, and an arithmetic mean over exported nodes would not be a volume average.
  */
 public class EcTSmCubeTransient {
     public static void main(String[] args) throws Exception {
@@ -101,6 +106,9 @@ public class EcTSmCubeTransient {
                 .set("minput_strainreferencetemperature_src", "userdef");
         model.component(comp).multiphysics("te1").set("minput_strainreferencetemperature", "Tref");
 
+        model.component(comp).cpl().create("aveop1", "Average");
+        model.component(comp).cpl("aveop1").selection().named("geom1_blk1_dom");
+
         model.component(comp).physics("solid").create("roll_xp", "Roller", 2);
         model.component(comp).physics("solid").feature("roll_xp").selection().named("x_plus");
         model.component(comp).physics("solid").create("roll_xm", "Roller", 2);
@@ -126,11 +134,50 @@ public class EcTSmCubeTransient {
         model.result().export("data1").set("data", "dset1");
         model.result().export("data1").set("filename", csvOut);
         model.result().export("data1").set(
-                "expr", new String[] {"V", "T", "solid.sx", "solid.sy", "solid.sz", "solid.disp"});
+                "expr", new String[] {"V", "T", "solid.sx", "solid.sy", "solid.sz"});
         model.result().export("data1").run();
+
+        String avgOut = args.length > 2 ? args[2] : "EcTSmCubeTransient.averages.csv";
+        writeAverages(model, avgOut);
 
         model.save(args.length > 0 ? args[0] : "EcTSmCubeTransient.mph");
         System.out.println("EC_T_SM_CUBE_OK");
+    }
+
+    /**
+     * Writes the native volume averages per time step from an EvalGlobal node.
+     *
+     * <p>getReal() is expression-major: one row per expression and one column per time step, so
+     * the row index is the expression and the column index is the step. The temperature and the
+     * three stress components share one Average coupling; the last expression is the volume
+     * standard deviation of sigma_x, computed from the same operator.
+     */
+    private static void writeAverages(Model model, String path) throws Exception {
+        String[] expr = {
+            "t",
+            "aveop1(T)",
+            "aveop1(solid.sx)",
+            "aveop1(solid.sy)",
+            "aveop1(solid.sz)",
+            "sqrt(aveop1(solid.sx^2)-aveop1(solid.sx)^2)",
+        };
+        model.result().numerical().create("gev1", "EvalGlobal");
+        model.result().numerical("gev1").set("data", "dset1");
+        model.result().numerical("gev1").set("expr", expr);
+        model.result().numerical("gev1").run();
+        double[][] table = model.result().numerical("gev1").getReal();
+        if (table.length != expr.length) {
+            throw new IllegalStateException(
+                    "EvalGlobal returned " + table.length + " rows for " + expr.length + " expressions");
+        }
+        try (PrintWriter out = new PrintWriter(path, "UTF-8")) {
+            out.println("time_s,Tavg_K,sxavg_Pa,syavg_Pa,szavg_Pa,sxstd_Pa");
+            for (int i = 0; i < table[0].length; i++) {
+                out.printf(Locale.ROOT, "%.9g,%.9g,%.9g,%.9g,%.9g,%.9g%n",
+                        table[0][i], table[1][i], table[2][i],
+                        table[3][i], table[4][i], table[5][i]);
+            }
+        }
     }
 
     /** Selects the planar face at x with full containment. */

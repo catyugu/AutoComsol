@@ -68,7 +68,8 @@ Evidence: `examples/analytic/SmPlateHoleStationary.java` (`Box`/`inside` on a sy
 the dowel-free plate edge and on the hole quadrant), `examples/analytic/EcTCylinderStationary.java`
 (`Cylinder` shell plus cap subtraction), `examples/analytic/EmwSlabSweepFrequency.java` (plane
 pairs), `examples/analytic/TRingTransient.java` (`Ball` plus `Complement`), `ProbeSuite`
-(`selection.parameter_change`: one domain becomes two after the rebuild); COMSOL 6.2.
+(`selection.parameter_change`: a parameterized box still selects the rebuilt edge, the same box
+written with the old number selects nothing); COMSOL 6.2, 2026-12-04.
 
 ## Topological and set selections
 

@@ -15,9 +15,9 @@ model.result().export("data1").set("data", "dset1");
 
 - `dset1` is the solution dataset of the solved study step; every reference export binds it explicitly with `set("data", "dset1")`.
 - A 2D plot group needs a 2D dataset: `PlotGroup2D` fails with "Invalid dataset type" when the bound dataset is 3D.
-- `CutPoint` is not available in this context: creating a dataset of that type is rejected with "Operation cannot be created in this context".
+- A point dataset is `CutPoint3D`; a bare `CutPoint`, and the dataset types `Point` and `Interp`, are rejected with "Operation cannot be created in this context" (see the point-value section below).
 
-Evidence: all reference cases (dataset binding), CutPoint probe, COMSOL 6.2.
+Evidence: all reference cases (dataset binding), `ProbeSuite` (`results.native`, `CutPoint3D`), COMSOL 6.2, 2026-12-04.
 
 ## Data export (`Data`)
 
@@ -34,7 +34,7 @@ model.result().export("data1").run();
 - Three properties: `data`, `filename` and `expr` (a `String[]`); `run()` writes the file.
 - On a 3D dataset the export expands to every mesh node, times every frequency for a frequency sweep.
 - Columns are expression-major: all points of the first expression, then all points of the next. Parse by expression block, not by a column triple per node.
-- A domain quantity must be exported this way; `EvalGlobal` evaluates global expressions only.
+- A `Data` export is the only way to get a field value at every node. `EvalGlobal` returns one number per expression; use a coupling operator inside it for a domain average (next section).
 - The `expr` names are the validated variable names in physics.md.
 
 Evidence: EcSquareStationary, EcTCylinderStationary, EcTSmCubeTransient (all timesteps), COMSOL 6.2.
@@ -59,11 +59,15 @@ model.result().export("data1").run();
 
 - `expr` is a `String[]` of global expressions; `xdataexpr` sets the x axis and `xdataunit` its unit.
 - Without `xdataexpr` the default x axis is the mode index, which is what an eigenfrequency export wants.
-- A `Global` plot evaluates global scalars only; a spatial variable such as `T` is undefined there.
-- A `Plot` export takes `plotgroup` and `filename` (no `data`, no `expr`) and writes one row per x value, one column per expression.
+- A `Global` plot evaluates global expressions: scalars such as `freq`, and coupling operators such as `aveop1(T)`. A bare spatial variable such as `T` is undefined there.
+- A `Plot` export takes `plotgroup` and `filename` (no `data`, no `expr`).
+- The file is long-format: every row is one `(x, value)` pair, and the expressions are stacked as
+  consecutive blocks (all x values of the first expression, then all of the second). A header line
+  names the columns, but a block still carries only x and one value, so one expression per file is
+  the easy case to parse.
 - The reference cases call `result("pg1").run()` before the `Plot` export.
 
-Evidence: EmwSlabSweepFrequency (frequency sweep over 2-3 GHz), SmCantileverEigenfrequency (mode index x axis), COMSOL 6.2.
+Evidence: EmwSlabSweepFrequency (frequency sweep over 2-3 GHz), SmCantileverEigenfrequency (mode index x axis), the long-format layout measured on an average time series and reproduced through `EvalGlobal` in `EcTSmCubeTransient`, COMSOL 6.2, 2026-12-04.
 
 ## Field plots (`PlotGroup3D` with `Surface`) and the `Image` export
 
@@ -132,40 +136,66 @@ Each element block announces its node count and name, then lists one node-index 
 
 Evidence: EcHollowCylinderStationary (`.mphtxt` read offline), COMSOL 6.2.
 
-## Derived values (`AvVolume`)
+## Native averages, integrals and point values
 
-A derived-value node for a volume average; it serializes correctly but does not evaluate in a batch context.
+A coupling operator plus an evaluation node returns a number in batch; the equivalent derived-value
+node builds and saves but does not return its value.
 
 ```java
-model.result().numerical().create("av1", "AvVolume");
-model.result().numerical("av1").set("data", "dset1");
-model.result().numerical("av1").set("expr", new String[] {"T"});
-model.result().numerical("av1").run();
-double[][] avg = model.result().numerical("av1").getReal();
+model.component("comp1").cpl().create("aveop1", "Average");
+model.component("comp1").cpl("aveop1").selection().named("geom1_blk1_dom");
+
+model.result().numerical().create("gev1", "EvalGlobal");
+model.result().numerical("gev1").set("data", "dset1");
+model.result().numerical("gev1").set("expr",
+        new String[] {"aveop1(T)", "intop1(T)", "intop1(1)"});
+model.result().numerical("gev1").run();
+double[][] table = model.result().numerical("gev1").getReal();
 ```
 
-- `getReal()` returns the empty table `[[0.0]]` in batch, even after `computeResult()` or `getReal(true)`.
-- The node still saves with the model, so it is a usable API pattern but not a usable result path.
-- Compute the average offline from the exported field CSV instead; do not read it back from the derived-value node.
-- A `Global` plot is not a substitute: it evaluates global scalars (S-parameters), not spatial fields.
+- Create the coupling before `study().run()`. `EvalGlobal` resolves the operator from the solved
+  model state, and a coupling added afterwards fails with "Unknown function or operator".
+- `getReal()` is expression-major: one row per expression, one column per evaluation point. A
+  stationary run returns `n x 1`; a transient run returns one column per stored time step.
+- Recover the time values as another expression (`"t"`) instead of assuming the step order.
+- `Average` and `Integration` are component couplings (`cpl()`); bind them to a named selection or
+  explicit ids. `aveop1(T)` is a volume average and `intop1(1)` the volume it integrates over.
+- `AvVolume`, `IntVolume`, `AvSurface` and `IntSurface` accept `data` and `expr`, run without an
+  error, and return zeros from `getReal()` in batch. Do not use them as a result path.
 
-Evidence: TFinArrayStationary (AvVolume node created, `getReal()` empty), COMSOL 6.2.
+A point value needs a point dataset; the evaluation node has no coordinate property of its own.
+
+```java
+model.result().dataset().create("cpt1", "CutPoint3D");
+model.result().dataset("cpt1").set("pointx", 0.05);
+model.result().dataset("cpt1").set("pointy", 0.05);
+model.result().dataset("cpt1").set("pointz", 0.05);
+
+model.result().numerical().create("pt1", "EvalPoint");
+model.result().numerical("pt1").set("data", "cpt1");
+model.result().numerical("pt1").set("expr", new String[] {"T"});
+model.result().numerical("pt1").run();
+```
+
+- `EvalPoint` reads its location from the dataset it is bound to; `coord` on the evaluation node is
+  not a property.
+- `CutPoint3D` and `Grid3D` are creatable as datasets here; `Point` and `Interp` are rejected with
+  "Operation cannot be created in this context".
+- For a time series, read the `EvalGlobal` table as above, or add a `PlotGroup1D` with a `Global`
+  feature and export it as `Plot` (see the `Plot` export section above).
+
+Evidence: `ProbeSuite` (`results.native`: volume average 323.15 K, integral 0.32315 K\*m^3, point
+323.15 K on a linear field), `EcTSmCubeTransient` (native transient averages), COMSOL 6.2,
+2026-12-04.
 
 ## Export type and property map
 
-| Export type string | Required properties              | Writes                                 |
-| ------------------ | -------------------------------- | -------------------------------------- |
-| `Data`             | `data`, `filename`, `expr`       | field values per mesh node             |
-| `Plot`             | `plotgroup`, `filename`          | one row per x value of a 1D plot group |
-| `Image`            | `plotgroup`, absolute `filename` | a rendered image of the plot group     |
-| `Mesh`             | `data`, `filename`               | `.mphtxt` mesh; needs a solved dataset |
-
-```java
-// one export node per output; the tag is free and the type string is the contract
-model.result().export().create("data1", "Data");
-model.result().export().create("image1", "Image");
-model.result().export().create("mesh1", "Mesh");
-```
+| Export type string | Required properties              | Writes                                           |
+| ------------------ | -------------------------------- | ------------------------------------------------ |
+| `Data`             | `data`, `filename`, `expr`       | field values per mesh node                       |
+| `Plot`             | `plotgroup`, `filename`          | long-format `(x, value)` rows of a 1D plot group |
+| `Image`            | `plotgroup`, absolute `filename` | a rendered image of the plot group               |
+| `Mesh`             | `data`, `filename`               | `.mphtxt` mesh; needs a solved dataset           |
 
 - All four types are created through `result().export().create(tag, type)` and written with `run()`.
 - `Image` and `Plot` bind a plot group; `Data` and `Mesh` bind a dataset.

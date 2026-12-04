@@ -20,20 +20,22 @@ ec_tsm_cube_transient.py — 实验 EcTSmCubeTransient: 3D 立方体瞬态电→
         u_x(±a)=0 (两端固定)
 
 CSV 列 (瞬态): % x,y,z,V (V) @ t=...,T (K) @ t=...,solid.sx (N/m^2) @ t=...,...
-每节点一行。
+每节点一行。averages.csv 为同一运行写出的原生体平均 (每时间步一行)。
 
 检查:
   - V_linear: 所有时刻 V=V0·(x+a)/L
   - T_steady_profile: 末时刻中平面沿 x 对稳态解析解
   - T_transient_profile: 中平面 (x,t) 对傅里叶余弦级数解
-  - sigma_x_uniform: 每时刻 σ_x 空间均匀 (σ_y,σ_z 中部均值≈0)
-  - sigma_x_analytic: mean(σ_x) ≈ -E·α·(⟨T⟩-Tref) (体平均)
+  - sigma_x_uniform: 原生体标准差 σ_x < 5% |σ_x|
+  - sigma_yz_zero: 原生体平均 σ_y, σ_z ≈ 0
+  - sigma_x_analytic: 原生体平均 σ_x ≈ -E·α·(原生体平均 T-Tref)
     端部固定 u_x(±a)=0 由该解析解隐含验证 (解依赖此边界条件)。
 
 用法:
     python ec_tsm_cube_transient.py <csv-path> <json-out> <md-out>
 """
 
+import csv
 import math
 import os
 import re
@@ -41,7 +43,6 @@ import sys
 
 import numpy as np
 from scipy.optimize import brentq
-from scipy.special import j0, j1  # noqa: F401 (placeholder for future)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import check, emit_report, load_csv
@@ -135,7 +136,7 @@ def _ensure_cache(n_roots=60):
 
 # ---- CSV 解析 (瞬态, 复用 ET1 逻辑) ----
 def parse_columns(headers):
-    """识别列结构。返回 (xyz_cols, times) 其中 times=[(t, cols)] cols 含 V/T/sx/sy/sz/u/disp 键。"""
+    """识别列结构。返回 (xyz_cols, times) 其中 times=[(t, cols)] cols 含 V/T/sx/sy/sz 键。"""
     xyz = [0, 1, 2]
     times = []
     cols_at = {}
@@ -151,6 +152,28 @@ def parse_columns(headers):
         if all(k in cols for k in ("V", "T", "sx")):
             times.append((t, cols))
     return xyz, times
+
+
+def load_averages(path):
+    """读取 Java 写出的原生体平均: {t: [t, Tavg, sxavg, syavg, szavg, sxstd]}。
+
+    文件缺失时返回空表, 由 native_averages_present 检查报 FAIL, 而不是抛异常。
+    """
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            reader = csv.reader(f)
+            next(reader)  # header
+            return {float(row[0]): [float(v) for v in row[:6]] for row in reader if row}
+    except OSError:
+        return {}
+
+
+def average_at(averages, t):
+    """按时间匹配原生平均行; 时间来自两次独立的 COMSOL 输出, 允许 1e-6 相对误差。"""
+    if not averages:
+        return None
+    nearest = min(averages, key=lambda k: abs(k - t))
+    return averages[nearest] if abs(nearest - t) <= 1e-6 * max(1.0, abs(t)) else None
 
 
 def main():
@@ -248,74 +271,93 @@ def main():
             )
         )
 
-    # ---- sigma_x_uniform: 每时刻 σ_x 空间均匀, σ_y/σ_z 中部均值≈0 ----
-    sx_std_max = 0.0
-    syz_mean_max = 0.0
-    for _t, cols in times:
-        sx = [row[cols["sx"]] for row in rows]
-        # 中部区域 (远离端面 x=±a 的圣维南边界效应)
-        mid_rows = [row for row in rows if abs(row[0]) < A - 0.05]
-        sy = [row[cols["sy"]] for row in mid_rows]
-        sz = [row[cols["sz"]] for row in mid_rows]
-        sx_std_max = max(sx_std_max, float(np.std(sx)))
-        syz_mean_max = max(syz_mean_max, float(max(abs(np.mean(sy)), abs(np.mean(sz)))))
-    # σ_x 量级参考 (末时刻)
-    ref_sigma = max(abs(r[last_cols["sx"]]) for r in rows)
+    # ---- 全局量: 用 COMSOL 原生体平均 (Average 耦合 + EvalGlobal) ----
+    # 节点算术平均不是体平均: 非均匀网格上二者一阶不同。averages.csv 由
+    # EcTSmCubeTransient.java 写入, 每行一个时间步, 列为原生体平均。
+    avg_path = os.path.join(os.path.dirname(os.path.abspath(csv_path)), "averages.csv")
+    averages = load_averages(avg_path)
+    aligned = [(t, average_at(averages, t)) for t, _ in times]
+    missing = [t for t, row in aligned if row is None]
+    checks.append(
+        check(
+            "native_averages_present",
+            not missing,
+            len(times) - len(missing),
+            f"{len(times)} time steps in averages.csv",
+            "steps",
+        )
+    )
+    if missing:
+        return emit_report(
+            CASE_KEY,
+            csv_path,
+            checks,
+            json_out,
+            md_out,
+            evidence={"missing_times": missing},
+        )
+
+    sx_avg = {t: row[2] for t, row in aligned}
+    sy_avg = {t: row[3] for t, row in aligned}
+    sz_avg = {t: row[4] for t, row in aligned}
+    sx_std = {t: row[5] for t, row in aligned}
+    t_avg = {t: row[1] for t, row in aligned}
+
+    # σ_x 量级参考 (末时刻), 用于无量纲化
+    ref_sigma = max(1.0, abs(sx_avg[last_t]))
+
+    # ---- sigma_x_uniform: 原生体标准差 < 5% |σ_x| ----
+    worst_std_t = max(sx_std, key=lambda k: sx_std[k])
+    worst_std = float(sx_std[worst_std_t])
     checks.append(
         check(
             "sigma_x_uniform",
-            sx_std_max < 0.05 * max(ref_sigma, 1.0),
-            sx_std_max,
-            "max std of σ_x < 5% of |σ_x| scale",
+            worst_std < 0.05 * ref_sigma,
+            worst_std,
+            "max volume std of σ_x < 5% of |mean σ_x| (final step)",
             "Pa",
         )
     )
+    checks[-1]["worst_at_t"] = worst_std_t
+
+    # ---- sigma_yz_zero: 原生体平均 σ_y, σ_z ≈ 0 ----
+    syz_max = max(max(abs(sy_avg[t]), abs(sz_avg[t])) for t in sx_avg)
     checks.append(
         check(
             "sigma_yz_zero",
-            syz_mean_max < 0.1 * max(ref_sigma, 1.0),
-            syz_mean_max,
-            "max |mean σ_y|,|mean σ_z| (mid-region) < 10% of |σ_x|",
+            syz_max < 0.1 * ref_sigma,
+            syz_max,
+            "max |volume mean σ_y|,|volume mean σ_z| < 10% of |mean σ_x|",
             "Pa",
         )
     )
 
-    # ---- sigma_x_analytic: mean(σ_x) ≈ -E·α·(⟨T⟩-Tref) ----
+    # ---- sigma_x_analytic: 原生体平均 σ_x = -E·α·(⟨T⟩-Tref) ----
     # 1D 杆理论: σ_x 全局均值精确 = -Eα⟨ΔT⟩ (等温横截面 + 端部固定)。
-    # FEM 中有限块体端部圣维南效应使 σ_x 有局部波动, 但均值应精确匹配。
-    devs_by_t = {}
-    for t, cols in times:
-        temps = [row[cols["T"]] for row in rows]
-        avgT = float(np.mean(temps))
-        sigma_an = -E * ALPHA_T * (avgT - TREF)
-        sx_mean = float(np.mean([row[cols["sx"]] for row in rows]))
-        devs_by_t[t] = abs(sx_mean - sigma_an)
-    if devs_by_t:
-        worst_sx_t = max(devs_by_t, key=lambda k: devs_by_t[k])
-        worst_sx = float(devs_by_t[worst_sx_t])
-        # 末时刻 σ_x 量级最大, 用其解析值作参考
-        avgT_last = float(np.mean([row[last_cols["T"]] for row in rows]))
-        ref = max(1.0, abs(-E * ALPHA_T * (avgT_last - TREF)))
-        checks.append(
-            check(
-                "sigma_x_analytic",
-                worst_sx < 0.05 * ref,
-                worst_sx,
-                "max|mean(σ_x)+Eα(⟨T⟩-Tref)| < 5% of |σ_x|",
-                "Pa",
-            )
+    # 两端 <T> 与 σ_x 都由同一个 Average 耦合给出, 不再用节点算术平均。
+    devs_by_t = {t: abs(sx_avg[t] - (-E * ALPHA_T * (t_avg[t] - TREF))) for t in sx_avg}
+    worst_sx_t = max(devs_by_t, key=lambda k: devs_by_t[k])
+    worst_sx = float(devs_by_t[worst_sx_t])
+    ref = max(1.0, abs(-E * ALPHA_T * (t_avg[last_t] - TREF)))
+    checks.append(
+        check(
+            "sigma_x_analytic",
+            worst_sx < 0.05 * ref,
+            worst_sx,
+            "max|volume mean σ_x + Eα(volume mean T - Tref)| < 5% of |σ_x|",
+            "Pa",
         )
-        checks[-1]["worst_at_t"] = worst_sx_t
-    else:
-        checks.append(check("sigma_x_analytic", False, None, "no time steps", "Pa"))
+    )
+    checks[-1]["worst_at_t"] = worst_sx_t
 
     # ---- 无 ends_fixed 显式检查 ----
     # 端部固定 (u_x=0) 已被 sigma_x_analytic 隐含验证: σ_x 均值=-Eα⟨ΔT⟩
-    # 的解严格依赖 u_x(±a)=0。位移幅值≈αΔT·L/2 来自侧向自由膨胀 (y,z), 端/中几乎相同。
+    # 的解严格依赖 u_x(±a)=0。
 
     evidence = {
         "analytic": "1D slab Fourier cosine series (Robin h at x=±a) + clamped-bar "
         "σ_x=-E·α·(⟨T⟩-Tref) uniform",
+        "averages": "native Average coupling + EvalGlobal, not node means",
         "geometry": "3D cube (differs from ETM1 coaxial cylinder)",
         "times": [t for t, _ in times],
     }

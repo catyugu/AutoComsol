@@ -140,12 +140,13 @@ The arithmetic mean of sampled field values is not a volume average, and the dif
 (1/N) * sum(T_i)  !=  (1/|V|) * integral_V T dV
 ```
 
-- Use a COMSOL derived value (integration or average) when it works, or an element-volume-weighted sum over the exported mesh.
+- Get the average from a coupling operator evaluated by `EvalGlobal` (see results.md), not from an arithmetic mean over exported nodes and not from an `AvVolume` node, which returns zeros in batch.
+- An element-volume-weighted sum over the exported mesh is the offline fallback; it needs the element volumes, which a node-wise `Data` export does not carry.
 - The difference does not vanish under refinement while the mesh stays non-uniform, so more elements do not rescue a plain mean.
 - Reserve plain means for quantities that are constant by construction: an imposed Dirichlet value, or a boundary flux that is uniform by symmetry.
-- A face mean over nodes is legitimate when symmetry makes the face value uniform; that reason, not the fact that a face is a surface, is what licenses it.
+- A face mean over nodes is legitimate when symmetry makes the face value uniform; that reason, not the fact that a face is a surface, is what licenses it. Even then the native boundary average is cheaper to defend.
 
-Evidence: `EcTSmCubeTransient`, `ProbeSuite` (1D slab face mean); COMSOL 6.2, 2026-12-04.
+Evidence: `EcTSmCubeTransient` (native volume averages for `sigma_x = -E alpha (<T> - Tref)`), `ProbeSuite` (`results.native`, `thermal.named_selection_solve`); COMSOL 6.2, 2026-12-04.
 
 ## Export deliberately
 

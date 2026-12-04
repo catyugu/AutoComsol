@@ -44,8 +44,9 @@ are all required parts of this distribution.
 - Complete Java examples split by verification strength: `examples/analytic/`
   (closed-form check) and `examples/physical/` (runnability and physical
   reasonableness only).
-- A probe protocol for confirming an unverified API string against jar listings
-  and serialized models before it enters an example.
+- A probe protocol for confirming an unverified API string, starting from Java
+  that COMSOL itself generated and falling back to jar listings, official models
+  and temporary probes.
 
 ## Use
 

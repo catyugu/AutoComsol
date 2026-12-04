@@ -2,41 +2,31 @@
 
 Compile against the toolchain that belongs to the installation, run it unattended, and treat the exit code as one gate among several.
 
-## Compile with the bundled javac
+## Compile with the COMSOL toolchain
 
-The class must be bytecode the COMSOL JRE accepts, so compile with the javac shipped inside the installation against the public API jar.
+The class must be bytecode the COMSOL JRE accepts, so compile with the javac shipped inside the installation, against the public API jar.
 
 ```bash
 COMSOL_ROOT="D:/Program Files/COMSOL/COMSOL62/Multiphysics"
 JAVAC="$COMSOL_ROOT/java/win64/jre/bin/javac.exe"
 API_JAR=$(ls "$COMSOL_ROOT"/plugins/com.comsol.api_*.jar)
 
-"$JAVAC" -encoding UTF-8 -cp "$API_JAR" -d build/classes \
-  EcSquareStationary.java
+"$JAVAC" -encoding UTF-8 -cp "$API_JAR" -d build/classes EcSquareStationary.java
 ```
+
+| Route           | Command                                                   | Use when                                                 |
+| --------------- | --------------------------------------------------------- | -------------------------------------------------------- |
+| bundled javac   | `javac -cp <api.jar> -d <outdir> ...`                     | you need an explicit output directory or extra classpath |
+| `comsolcompile` | `comsolcompile -classpathadd <extra> -encoding UTF-8 ...` | a one-off compile next to the source                     |
 
 - A system JDK 23 emits class-file version 67; the bundled JRE 11 rejects it with "only recognizes up to 55.0", so there is no fallback to a newer JDK.
 - `-d` must put `<Class>.class` directly in the build directory: the examples sit in the default package, and `comsolbatch -inputfile` is handed that exact file.
 - Pass `-encoding UTF-8`; the sources carry non-ASCII comment text.
-- The public API jar is `<root>/plugins/com.comsol.api_*.jar`; it is the only classpath entry the examples need.
+- The public API jar is `<root>/plugins/com.comsol.api_*.jar`; it is the only classpath entry the examples need. `comsolcompile` resolves the OSGi class path itself and `-classpathadd` only adds external entries.
 - The COMSOL root is derived from the `comsolcompile` location (two directories above `bin/win64`), so it follows whatever `COMSOL_COMPILE` points at.
-
-Evidence: the version-55 rejection on 6.2 when compiling with a system JDK 23; COMSOL 6.2.
-
-## Compile with comsolcompile
-
-`comsolcompile` runs the same COMSOL Java toolchain, which makes it the safe one-off compile when no explicit output directory or extra classpath is needed.
-
-```bash
-comsolcompile -classpathadd <extra-classpath> -encoding UTF-8 EcSquareStationary.java
-```
-
-- Writes the `.class` next to the source unless `-outputdir <path>` redirects it.
-- `-classpathadd` only adds external entries; the COMSOL OSGi class path (public API in `com.comsol.api`) resolves automatically.
 - Quote every path that may contain spaces.
-- Both routes produce the same class-file version; the bundled javac is the one that can target a chosen output directory.
 
-Evidence: `EcSquareStationary` compiled by both routes; COMSOL 6.2.
+Evidence: the version-55 rejection on 6.2 when compiling with a system JDK 23; `EcSquareStationary` compiled by both routes; COMSOL 6.2.
 
 ## Run a compiled class with comsolbatch
 
@@ -61,25 +51,17 @@ Evidence: any reference case run through `comsolbatch`; COMSOL 6.2.
 
 ## Batch options that matter
 
-| Option                                  | Effect               | Constraint                                                             |
-| --------------------------------------- | -------------------- | ---------------------------------------------------------------------- |
-| `-inputfile <path>`                     | batch input          | `.class` (compiled model) or `.mph` (saved model)                      |
-| `-outputfile <X>.mph`                   | saved result         | additionally writes `<X>_Model.mph`                                    |
-| `-batchlog <path>`                      | batch log            | the file the pass gate scans; a missing log is itself a failure signal |
-| `-stoptime <seconds>`                   | wall-clock cap       | pass a value above the expected solve time                             |
-| `-np <cores>`                           | solver cores         | numeric only, see the next section                                     |
-| `-study <name>`                         | study to run         | for an input model that already carries studies                        |
-| `-job <name>`                           | named job            | selects a batch job by name                                            |
-| `-methodcall <tag>`                     | method entry point   | calls a model method by tag                                            |
-| `-paramfile <path>`                     | parametric sweep     | values read from a file                                                |
-| `-plist <values>`                       | parametric sweep     | value list                                                             |
-| `-pname <name>`                         | parametric sweep     | parameter name to sweep                                                |
-| `-pindex <index>`                       | parametric sweep     | selects one sweep entry                                                |
-| `-tmpdir <path>`, `-recoverydir <path>` | scratch and recovery | for long runs that may be resumed                                      |
-| `-continue`, `-recover`                 | resume               | reuse a previous run's state                                           |
-| `-nosave`, `-norun`                     | test only            | skip the save, skip the solve                                          |
+| Option                | Effect         | Constraint                                                             |
+| --------------------- | -------------- | ---------------------------------------------------------------------- |
+| `-inputfile <path>`   | batch input    | `.class` (compiled model) or `.mph` (saved model)                      |
+| `-outputfile <X>.mph` | saved result   | additionally writes `<X>_Model.mph`                                    |
+| `-batchlog <path>`    | batch log      | the file the pass gate scans; a missing log is itself a failure signal |
+| `-stoptime <seconds>` | wall-clock cap | pass a value above the expected solve time                             |
+| `-np <cores>`         | solver cores   | numeric only, see the next section                                     |
+| `-study <name>`       | study to run   | for an input model that already carries studies                        |
+| `-nosave`, `-norun`   | test only      | skip the save, skip the solve                                          |
 
-- The four sweep options are listed by name only; confirm the index order on the installed version before relying on `-pindex`.
+- Parametric sweep, named-job, method-call and recovery options exist; the reference cases do not use them, so they are outside this file's evidence.
 - `-nosave` and `-norun` exist to shorten a test cycle; a run judged by the success criteria below must not use them.
 - `comsolbatch.ini` fixes `-Xmx2g`: a heavy three-physics case can run out of memory in LU factorization.
 
@@ -92,7 +74,7 @@ Evidence: `comsolbatch -h` on 6.2 and the reference cases that use the first fiv
 - Default to `min(8, os.cpu_count())`; let an environment variable override it.
 - A non-numeric value such as `auto` becomes an illegal JVM option (`-XX:ParallelGCThreads=auto`); the process dies before the batch log exists, which then looks like a missing export rather than a launch failure.
 - Validate the value before starting the batch, not after interpreting the missing artefacts.
-- Small cases are slightly slower with many cores; the largest reference case takes about 170 s on 8 cores.
+- Small cases are slightly slower with many cores; the largest reference case (`EcTSmCubeTransient`) takes about 290 s on 8 cores.
 - Cases run one at a time because one process peaks near 4 GB; only the solver threads inside a case are parallel.
 
 Evidence: a launch with `-np auto` on 6.2 dies before writing the batch log; `EcTSmCubeTransient` at `-np 8`.
@@ -158,6 +140,6 @@ A batch run counts as successful only when every gate below passes on this run's
 - **A thrown exception does not change the exit code.** COMSOL prints the banner, saves the partial model, and still returns 0; a class that throws right after `ModelUtil.create` also leaves no MPH and no CSV. Both the banner and the artefact check are therefore load-bearing.
 - A missing batch log is itself a failure: the launcher died before writing it.
 - A solver can exit cleanly while returning a trivial field caused by a wrong selection or terminal definition; detect that with the numerical checks, not with the exit code.
-- The gates are the same for a full case and for a probe suite; only the artefact list and the numerical check differ.
+- The gates are the same for a full case and for a probe suite; only the artefact list and the numerical check differ. The lab runner (`lab/run.py`) applies exactly this list in one place for `sweep` and `probes`.
 
 Evidence: a class that throws after `ModelUtil.create` exits 0 with the banner and writes no MPH (COMSOL 6.2, 2026-12-04); `ProbeSuite` prints `PROBES PASS` only on a clean run.

@@ -99,7 +99,7 @@ public class SmPlateHoleStationary {
         volume.set("hmin", "0.001[m]");
         volume.set("hgrad", 1.4);
         MeshFeature wall = ftet.create("size_wall", "Size");
-        wall.selection().geom("geom1", 2).set(hole.entities());
+        wall.selection().named("hole");
         wall.set("custom", "on");
         wall.set("hmax", hWall);
         model.component(comp).mesh("mesh1").run();

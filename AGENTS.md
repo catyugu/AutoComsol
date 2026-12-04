@@ -39,8 +39,9 @@ AutoComsol 不是仿真软件，也不是 COMSOL 的二次封装，而是一个�
 
 ## 回归
 
-- 唯一入口：`uv run python lab/run.py sweep`（环境细节见 `lab/README.md`）。
-- 每次运行清空运行目录；PASS = 本次 batch 退出码 0 + 日志无错误条目 + 声明的产物全部存在 +
+- 入口：`uv run python lab/run.py sweep`（常规，跳过 heavy）、`sweep --all`（全量）、
+  `probes`（API 契约）；环境细节见 `lab/README.md`。
+- 每次运行清空运行目录；PASS = 本次 batch 退出码 0 + 日志无错误横幅 + 声明的产物全部存在 +
   验证脚本 PASS。任何一项缺失都算 FAIL，不复用上一次的产物。
 - COMSOL 在 Java 异常后仍返回 0，只在 batch log 里写 `/*****Error********/`；判 PASS 必须扫
   这个条目，不能只看退出码。
