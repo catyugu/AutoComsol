@@ -50,11 +50,20 @@ annulus boundary into inner and outer walls.
 - A **planar boundary** needs a degenerate box plus `condition="inside"`. With the default
   `intersects`, a box at `x=0` also captures every side face that touches that plane along an
   edge: five faces instead of one.
+- A **curved wall** needs no radius test: span the quadrant it occupies (`0..a` in x and y,
+  `0..t` in z) with `condition="inside"`. The wall is entirely inside that box, while every
+  other face of the same solid runs past it, so exactly one face is selected and the selection
+  survives edits upstream of the hole (`SmPlateHoleStationary`).
 - Coordinates are compared with floating-point tolerance from the geometry kernel. Give the
   box a thin band around the plane (`xmin = x - 1e-6`, `xmax = x + 1e-6`, `condition="inside"`);
   a zero-thickness box at a face whose coordinate is stored a few ulps off selects nothing.
 - Both failure modes are silent: the model still solves, with the boundary condition on the
   wrong set of entities or on none.
+
+Evidence: `examples/analytic/SmPlateHoleStationary.java` (`Box`/`inside` on a symmetry plane, on
+the dowel-free plate edge and on the hole quadrant), `examples/analytic/EcTCylinderStationary.java`
+(`Cylinder` shell plus cap subtraction), `examples/analytic/EmwSlabSweepFrequency.java` (plane
+pairs), `examples/analytic/TRingTransient.java` (`Ball` plus `Complement`), COMSOL 6.2.
 
 ## Topological and set selections
 

@@ -61,10 +61,10 @@ the whole classification pass.
   disjoint bodies**; `Union` with `intbnd="on"` merges them into connected domains while
   keeping internal boundaries. Entity numbering after these steps is never intuitive —
   probe `GeomInfo` (faces by sampled center coordinate, domains by bounding-box volume)
-  exactly as for any other geometry (validated on `TFinArrayStationary`,
-  `SmPlateHoleStationary`).
-- A symmetric load case is modeled with `Roller` on the symmetry faces; the roller
-  selection comes from sampled face coordinates, and the stress singularity at the
-  curved-hole/roller junction (and at the load-edge/symmetry junction) is confined to a
-  small boundary layer — exclude it from the verification clean zone
-  (validated on `SmPlateHoleStationary`).
+  exactly as for any other geometry (validated on `TFinArrayStationary`, a case removed in
+  the 2026-12 cleanup).
+- A symmetric load case is modeled with `Roller` on the symmetry faces. Where the roller
+  plane meets the curved hole rim and the free surface, the nodal stress of the adjacent
+  elements is unreliable — exclude a boundary layer around that corner from the
+  verification clean zone instead of judging the mesh by it (validated on
+  `SmPlateHoleStationary`, whose selections are native and no longer sampled).

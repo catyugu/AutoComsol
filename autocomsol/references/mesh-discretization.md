@@ -38,10 +38,27 @@ mesh.run();
 - The `Size` node is created on the mesher feature (`ftet.create(...)`), not on the sequence; several `Size` children may hang off the same mesher.
 - `custom="on"` activates the overrides; every validated `Size` sets it.
 - `hmax` and `hmin` are lengths and take expression strings with units; `hcurve` (curvature resolution) and `hgrad` (maximum growth rate) are dimensionless doubles.
-- A `Size` with no selection applies to the whole sequence; a second `Size` with a selection refines only those entities (`SmPlateHoleStationary` combines a global size with a hole-face size, `SmCantileverEigenfrequency` uses one global size only).
+- A `Size` with no selection applies to the whole sequence; a second `Size` with a selection refines only those entities (`SmPlateHoleStationary` refines only the hole wall of an otherwise coarse plate, `SmCantileverEigenfrequency` uses one global size only).
 - `hmin` is optional: a local refinement may set `hmax` alone.
+- `mesh("mesh1").getNumElem()` returns the element count straight after `run()`, before any
+  study, and it equals the "Number of elements" line of the batch log. Print it to see what a
+  size change costs without paying for the solve.
+- **A local size decides what the answer is worth, and it is cheap where it happens.** On
+  `SmPlateHoleStationary`, a 2.5 mm wall on a 20 mm volume reads Kt = 3.08 on 14k elements. One
+  uniform 10 mm size costs 77k elements and reads 2.34: the peak sits on the wall, and a 10 mm
+  wall cannot represent it. Refining both plate faces to 8 mm instead does reach 3.15, at 80k
+  elements.
+- **Pick the entity that carries the gradient, not the edge that bounds it.** Putting the same
+  fine size on the rim *edges* (`geom("geom1", 1)`) leaves fan-shaped slivers between the fine
+  boundary and the coarse face interior; on 6.2 the nodal stress at the rim then came out wrong
+  (sigma_xx = -1.6 sigma and sigma_xy = -5.2 sigma at the corner node) on a mesh that looked
+  refined. The wall *face* grades into the volume and keeps element quality usable.
+- **Element order is part of the mesh budget.** First-order tets on the 8 mm mesh that reads
+  Kt = 3.15 at the quadratic default read Kt = 1.68, plus a spurious 0.10 sigma_xy on the
+  symmetry plane. Quadratic at a coarse size is cheaper than linear at a fine one, because the
+  degree-of-freedom count is what the solver pays for.
 
-Evidence: `examples/analytic/SmPlateHoleStationary.java`, `examples/analytic/EmwSlabSweepFrequency.java` (`hcurve`, `hgrad`), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (`FreeTri`), COMSOL 6.2.
+Evidence: `examples/analytic/SmPlateHoleStationary.java` (wall 2.5/3/5 mm on a 20 mm volume, one uniform 10 mm size, 8 mm plate faces with a 5 mm wall, and the 8 mm mesh at first order), `examples/analytic/EmwSlabSweepFrequency.java` (`hcurve`, `hgrad`), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (`FreeTri`), COMSOL 6.2, 2026-12-04.
 
 ## Element-size selection requires a geometry and a dimension
 
