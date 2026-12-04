@@ -99,7 +99,7 @@ def main():
         checks.append(check("far_field", False, None, "no far samples", ""))
     else:
         fmin, fmax = float(far_sx.min()), float(far_sx.max())
-        far_ok = 0.95 <= fmin and fmax <= 1.05
+        far_ok = fmin >= 0.95 and fmax <= 1.05
         checks.append(
             check(
                 "far_field",

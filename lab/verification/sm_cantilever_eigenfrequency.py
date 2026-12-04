@@ -76,7 +76,7 @@ def main():
     headers, rows = load_csv(freq_csv)
     # Plot 导出无表头行 → 首数据行被 load_csv 误认作表头; 当表头形如数据时回补
     if headers and rows and _looks_like_data(headers):
-        rows = [[float(h) for h in headers]] + rows
+        rows = [[float(h) for h in headers], *rows]
         headers = None
     if len(rows) < 2:
         checks.append(check("data_present", False, None, ">=2 modes in freq.csv", ""))

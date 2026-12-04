@@ -117,7 +117,7 @@ def T_analytic(x, t):
     lam, c = _ensure_cache()
     ts = T_steady(x)
     acc = np.zeros_like(x)
-    for lamn, cn in zip(lam, c):
+    for lamn, cn in zip(lam, c, strict=True):
         acc += cn * math.exp(-THALF * lamn**2 * t) * np.cos(lamn * x)
     return ts + acc
 
@@ -175,7 +175,7 @@ def main():
 
     # ---- V_linear: 所有时刻 V=V0·(x+a)/L ----
     vdevs = []
-    for t, cols in times:
+    for _t, cols in times:
         for row in rows:
             vdevs.append(abs(row[cols["V"]] - V0 * (row[0] + A) / L))
     vmax = max(vdevs)
@@ -251,7 +251,7 @@ def main():
     # ---- sigma_x_uniform: 每时刻 σ_x 空间均匀, σ_y/σ_z 中部均值≈0 ----
     sx_std_max = 0.0
     syz_mean_max = 0.0
-    for t, cols in times:
+    for _t, cols in times:
         sx = [row[cols["sx"]] for row in rows]
         # 中部区域 (远离端面 x=±a 的圣维南边界效应)
         mid_rows = [row for row in rows if abs(row[0]) < A - 0.05]

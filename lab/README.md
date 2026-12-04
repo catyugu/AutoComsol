@@ -12,7 +12,7 @@ lab/
 ├── cases.py           # 案例注册表（键 = Java 类名，单一事实源）
 ├── verification/      # 每个案例一个验证脚本 + common.py
 ├── probes/            # API 契约探针（见下）
-├── pyproject.toml     # numpy；用 uv 管理
+├── pyproject.toml     # numpy + ruff；用 uv 管理
 ├── build/             # 编译产物（ignored）
 └── runs/              # 每次运行的独立目录（ignored）
 ```
@@ -30,6 +30,22 @@ uv run python run.py all <Class> <run-dir> # 单案例调试
 `runs/aggregate-summary.md` 是回归结果；每个案例自己的 `health.json/health.md`
 在 `runs/<Class>/` 下。每次运行前该目录会被清空：**通过状态只由本次运行的
 batch 退出码、日志标志、导出文件和验证脚本共同决定**，不会复用上一次的产物。
+
+## Python 代码风格
+
+```powershell
+uv run ruff format .          # 格式化
+uv run ruff format --check .  # 只检查，不写文件
+uv run ruff check .           # 静态检查
+```
+
+- ruff 同时是 formatter 和 linter，配置在 `lab/pyproject.toml`：`line-length = 88`、
+  `target-version = "py311"`，规则集 `E,F,W,I,UP,B,SIM,RUF`。
+- 版本在 `dev` 依赖里精确锁定（`ruff==0.17.5`）：格式由版本决定，同一棵树不能因为
+  机器不同长出不同 diff；0.17.6 在本机无法创建缓存临时文件（os error 5），所以未升级。
+- 忽略 `E501`（代码宽度交给 formatter，中文说明行 formatter 拆不了）和 `RUF001-003`
+  （中文全角标点被判成 ASCII 同形字）。
+- `scratch/`、`runs/`、`build/` 不在检查范围内。
 
 ## 本机环境（COMSOL 6.2）
 

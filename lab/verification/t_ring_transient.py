@@ -118,7 +118,7 @@ def analytic_t(r, t, lambdas, coeffs, un_funcs):
     if t == 0.0:
         return np.full_like(r, TINF)
     acc = np.zeros_like(r)
-    for lam, cn, uf in zip(lambdas, coeffs, un_funcs):
+    for lam, cn, uf in zip(lambdas, coeffs, un_funcs, strict=True):
         acc += cn * math.exp(-ALPHA * lam**2 * t) * uf(r)
     return ts + acc
 
@@ -199,7 +199,7 @@ def main():
 
     # ---- inner_dirichlet: 所有时刻 r≈a 处 T≈T1 ----
     inner_devs = []
-    for t, samples in time_samples.items():
+    for samples in time_samples.values():
         near = [T for r, T in samples if abs(r - R_IN) < 0.01]
         if near:
             inner_devs.append(max(abs(T - T1) for T in near))

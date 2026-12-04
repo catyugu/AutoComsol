@@ -135,7 +135,7 @@ def main():
     checks.append(
         check(
             "T_range",
-            290.0 <= Tmin and Tmax <= 610.0,
+            Tmin >= 290.0 and Tmax <= 610.0,
             [round(Tmin, 1), round(Tmax, 1)],
             "T in [290,610] K",
             "K",
