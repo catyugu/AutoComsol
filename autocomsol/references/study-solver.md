@@ -71,18 +71,17 @@ The transient step writes its output times as one multi-segment `range` string.
 ```java
 model.study("std1").create("time", "Transient");
 model.study("std1").feature("time").set("tlist",
-        "range(0,100[s],500[s]) range(500,500,1000[s]) "
-                + "range(1000,1000,2000[s]) range(2000,2000,4000[s]) "
-                + "range(4000,2000,6000[s])");
+        "range(0,100[s],500[s]) range(1000,1000,2000[s]) range(4000,2000,6000[s])");
 model.study("std1").createAutoSequences("time");
 model.study("std1").run();
 ```
 
-- Segments are concatenated with spaces; each `range(start, step, end)` may carry units, and the unit may be written once per segment (`range(500,500,1000[s])`).
+- Segments are concatenated with spaces; each `range(start, step, end)` may carry units, and the unit may be written once per segment (`range(1000,1000,2000[s])`).
+- Segments must not overlap. A time contained in two segments is solved and stored twice: `EvalGlobal` returns a duplicate column and a `Data` export repeats the whole expression block, so the same instant appears as two column groups. Start each segment one step after the previous one's last value.
 - The step grows from 100 s at the start to 2000 s at the end, which keeps the output small where the field changes slowly.
 - The time list is the first lever when a transient solve times out (see the solver limits below), together with the mesh.
 
-Evidence: EcTSmCubeTransient (five segments), TRingTransient (three segments), COMSOL 6.2.
+Evidence: EcTSmCubeTransient (three segments, 10 stored steps), TRingTransient (two segments), the duplicated column block seen on the earlier five-segment cube list, COMSOL 6.2, 2026-12-04.
 
 ## Frequency list (`plist`, `punit`)
 

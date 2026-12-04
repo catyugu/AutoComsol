@@ -95,8 +95,7 @@ public class TRingTransient {
         model.study().create("std1");
         model.study("std1").create("time", "Transient");
         model.study("std1").feature("time").set("tlist",
-                "range(0,100[s],500[s]) range(500,1000,1500[s]) "
-                        + "range(1500,1500,tmax)");
+                "range(0,100[s],500[s]) range(1500,1500,tmax)");
         model.study("std1").run();
 
         String csvOut = args.length > 1 ? args[1] : "TRingTransient.csv";

@@ -16,8 +16,10 @@ import java.util.List;
  * captures, whether a geometry feature publishes its own domain, whether a named selection really
  * drives a boundary condition.
  *
- * <p>The last probe is behavioural: a 1D conduction slab with a convective face must land on the
- * arithmetic mean of the two imposed temperatures.
+ * <p>The last probe is behavioural: one 3D conduction block with a convective face supplies the
+ * boundary average, the volume average and integral, a point value, and both export paths. With
+ * hL/k = 1 the convective face sits at the arithmetic mean of the two imposed temperatures and the
+ * linear field gives every other expected number in closed form.
  */
 public class ProbeSuite {
     interface Probe {
@@ -97,11 +99,10 @@ public class ProbeSuite {
         probe("geometry.revolve", ProbeSuite::revolveProbe);
         probe("mesh.named_size", ProbeSuite::meshNamedSizeProbe);
         probe("physics.shape_order", ProbeSuite::shapeOrderProbe);
-        probe("results.native", ProbeSuite::nativeResultsProbe);
-        probe("thermal.named_selection_solve", tag -> heatProbe(
+        probe("thermal.native_results", tag -> thermalProbe(
                 tag,
-                args.length > 0 ? args[0] : "probe_heat.csv",
-                args.length > 1 ? args[1] : "probe_heat.png"));
+                args.length > 0 ? args[0] : "probe_thermal.csv",
+                args.length > 1 ? args[1] : "probe_thermal.png"));
 
         System.out.println(failures == 0 ? "PROBES PASS" : "PROBES FAIL " + failures);
         if (failures > 0) {
@@ -264,85 +265,6 @@ public class ProbeSuite {
         }
     }
 
-    /**
-     * Behaviour: a named box selection drives a convective boundary, and the solved face
-     * temperature equals (T_hot + T_amb) / 2 for h*L/k = 1.
-     */
-    static void heatProbe(String tag, String csv, String png) throws Exception {
-        Model model = ModelUtil.create(tag);
-        model.component().create("comp1", true);
-        model.component("comp1").geom().create("geom1", 2);
-        model.component("comp1").geom("geom1").create("r1", "Rectangle");
-        model.component("comp1").geom("geom1").feature("r1").set("size", new double[] {0.1, 0.1});
-        model.component("comp1").geom("geom1").run();
-
-        SelectionFeature hot =
-                box(model, "hot", 1, new String[] {"-1e-6[m]", "-1", "0"}, new String[] {"1e-6[m]", "2", "0"});
-        hot.set("condition", "inside");
-        SelectionFeature cold = box(model,
-                "cold",
-                1,
-                new String[] {"0.1[m]-1e-6[m]", "-1", "0"},
-                new String[] {"0.1[m]+1e-6[m]", "2", "0"});
-        cold.set("condition", "inside");
-        expect("hot edge", 1, hot.entities());
-        expect("cold edge", 1, cold.entities());
-
-        model.component("comp1").material().create("mat1", "Common");
-        model.component("comp1").material("mat1").propertyGroup("def").set("thermalconductivity", "10[W/(m*K)]");
-        model.component("comp1").physics().create("ht", "HeatTransfer", "geom1");
-        model.component("comp1").physics("ht").create("temp", "TemperatureBoundary", 1);
-        model.component("comp1").physics("ht").feature("temp").selection().named("hot");
-        model.component("comp1").physics("ht").feature("temp").set("T0", "373.15[K]");
-        model.component("comp1").physics("ht").create("conv", "HeatFluxBoundary", 1);
-        model.component("comp1").physics("ht").feature("conv").selection().named("cold");
-        model.component("comp1").physics("ht").feature("conv").set("HeatFluxType", "ConvectiveHeatFlux");
-        model.component("comp1").physics("ht").feature("conv").set("h", "100[W/(m^2*K)]");
-        model.component("comp1").physics("ht").feature("conv").set("Text", "273.15[K]");
-
-        // Created before the solve: EvalGlobal resolves the operator from the solved model state and
-        // does not see a coupling that was added afterwards.
-        model.component("comp1").cpl().create("aveop1", "Average");
-        model.component("comp1").cpl("aveop1").selection().named("cold");
-
-        model.component("comp1").mesh().create("mesh1");
-        model.component("comp1").mesh("mesh1").run();
-        model.study().create("std1");
-        model.study("std1").create("stat", "Stationary");
-        model.study("std1").run();
-
-        model.result().export().create("data1", "Data");
-        model.result().export("data1").set("data", "dset1");
-        model.result().export("data1").set("expr", new String[] {"T"});
-        model.result().export("data1").set("filename", csv);
-        model.result().export("data1").run();
-
-        // The convective face carries a uniform temperature, and the native boundary average proves
-        // it without parsing the CSV: an arithmetic mean over boundary nodes is not the same claim.
-        model.result().numerical().create("gev1", "EvalGlobal");
-        model.result().numerical("gev1").set("data", "dset1");
-        model.result().numerical("gev1").set("expr", new String[] {"aveop1(T)"});
-        model.result().numerical("gev1").run();
-        double[][] average = model.result().numerical("gev1").getReal();
-        if (average.length != 1 || average[0].length != 1) {
-            throw new IllegalStateException("EvalGlobal returned " + average.length + " rows, expected 1");
-        }
-        expectClose("convective face average", average[0][0], 323.15, 0.01);
-
-        model.result().create("pg2", "PlotGroup2D");
-        model.result("pg2").create("surf1", "Surface");
-        model.result("pg2").feature("surf1").set("expr", "T");
-        model.result("pg2").run();
-        model.result().export().create("img1", "Image");
-        model.result().export("img1").set("plotgroup", "pg2");
-        model.result().export("img1").set("filename", png);
-        model.result().export("img1").run();
-        byte[] head = Files.readAllBytes(Path.of(png));
-        if (head.length < 8 || (head[0] & 0xFF) != 0x89 || head[1] != 'P' || head[2] != 'N') {
-            throw new IllegalStateException("image export did not write a PNG");
-        }
-    }
-
     /** A linear Array replicates a solid; the copies stay separate bodies until unioned. */
     static void arrayProbe(String tag) throws Exception {
         Model model = ModelUtil.create(tag);
@@ -410,27 +332,44 @@ public class ProbeSuite {
     }
 
     /**
-     * A Size child of the mesher accepts a named selection and keeps the refinement local; the
-     * same binding on a sequence-level Size is ignored.
+     * A Size child of the mesher accepts a named selection and binds the local size to that face; it
+     * produces the same mesh as the same explicit face ids, and a Size on the mesh sequence does not
+     * refine at all.
      */
     static void meshNamedSizeProbe(String tag) throws Exception {
         int base = meshElements(tag + "_base", "base");
         int named = meshElements(tag + "_named", "named");
-        int fine = meshElements(tag + "_fine", "fine");
-        System.out.println("MESH_COUNTS base=" + base + " named=" + named + " fine=" + fine);
-        if (!(base < named && named < fine)) {
+        int explicit = meshElements(tag + "_explicit", "explicit");
+        int sequence = meshElements(tag + "_sequence", "sequence");
+        System.out.println("MESH_COUNTS base=" + base
+                + " named=" + named
+                + " explicit=" + explicit
+                + " sequence=" + sequence);
+        if (named != explicit) {
             throw new IllegalStateException(
-                    "named local size: base=" + base + ", named=" + named + ", global fine=" + fine);
+                    "named and explicit local size differ: named=" + named + ", explicit=" + explicit);
+        }
+        if (!(base < named)) {
+            throw new IllegalStateException("local size did not refine: base=" + base + ", named=" + named);
+        }
+        if (sequence != base) {
+            throw new IllegalStateException(
+                    "sequence-level Size refined: sequence=" + sequence + ", base=" + base);
         }
     }
 
+    /**
+     * Meshes one 0.05 m block. Variant "base" has no local size, "named" and "explicit" add the same
+     * 1.5 mm local size on the x = 0 face by name and by ids, "sequence" puts that size on the mesh
+     * sequence instead of the mesher.
+     */
     private static int meshElements(String modelTag, String variant) {
         try {
             Model model = ModelUtil.create(modelTag);
             model.component().create("comp1", true);
             model.component("comp1").geom().create("geom1", 3);
             model.component("comp1").geom("geom1").create("blk1", "Block");
-            model.component("comp1").geom("geom1").feature("blk1").set("size", new double[] {0.1, 0.1, 0.1});
+            model.component("comp1").geom("geom1").feature("blk1").set("size", new double[] {0.05, 0.05, 0.05});
             model.component("comp1").geom("geom1").run();
 
             SelectionFeature wall =
@@ -438,15 +377,26 @@ public class ProbeSuite {
             wall.set("condition", "inside");
             expect("wall face", 1, wall.entities());
 
-            MeshFeature ftet = model.component("comp1").mesh().create("mesh1").create("ftet1", "FreeTet");
+            model.component("comp1").mesh().create("mesh1");
+            if (variant.equals("sequence")) {
+                MeshFeature seq = model.component("comp1").mesh("mesh1").create("size_seq", "Size");
+                seq.selection().named("wall");
+                seq.set("custom", "on");
+                seq.set("hmax", "0.0015[m]");
+            }
+            MeshFeature ftet = model.component("comp1").mesh("mesh1").create("ftet1", "FreeTet");
             MeshFeature global = ftet.create("size_glob", "Size");
             global.set("custom", "on");
-            global.set("hmax", variant.equals("fine") ? "0.003[m]" : "0.01[m]");
-            if (variant.equals("named")) {
+            global.set("hmax", "0.005[m]");
+            if (variant.equals("named") || variant.equals("explicit")) {
                 MeshFeature local = ftet.create("size_wall", "Size");
-                local.selection().named("wall");
+                if (variant.equals("named")) {
+                    local.selection().named("wall");
+                } else {
+                    local.selection().geom("geom1", 2).set(wall.entities());
+                }
                 local.set("custom", "on");
-                local.set("hmax", "0.002[m]");
+                local.set("hmax", "0.0015[m]");
             }
             model.component("comp1").mesh("mesh1").run();
             return model.component("comp1").mesh("mesh1").getNumElem();
@@ -460,10 +410,13 @@ public class ProbeSuite {
     }
 
     /**
-     * The three native extraction paths return the analytic values of a linear temperature field:
-     * a coupling average/integral through EvalGlobal, and a point value through CutPoint3D.
+     * Behaviour, one small 3D solve: a named face carries the hot temperature, a named face is
+     * convective, and the native evaluations return the closed-form numbers of the linear field.
+     * With L = 0.1 m, k = 10 W/(m*K) and h = 100 W/(m^2*K) the convective face sits at
+     * (T_hot + T_amb) / 2 = 323.15 K, the volume average and the centre point at 348.15 K, the
+     * volume integral at 0.34815 K*m^3, and the volume at 0.001 m^3.
      */
-    static void nativeResultsProbe(String tag) throws Exception {
+    static void thermalProbe(String tag, String csv, String png) throws Exception {
         Model model = ModelUtil.create(tag);
         model.component().create("comp1", true);
         model.component("comp1").geom().create("geom1", 3);
@@ -471,27 +424,35 @@ public class ProbeSuite {
         model.component("comp1").geom("geom1").feature("blk1").set("size", new double[] {0.1, 0.1, 0.1});
         model.component("comp1").geom("geom1").run();
 
-        SelectionFeature left =
-                box(model, "left", 2, new String[] {"-1e-6[m]", "-1", "-1"}, new String[] {"1e-6[m]", "1", "1"});
-        left.set("condition", "inside");
-        SelectionFeature right = box(model,
-                "right",
+        SelectionFeature hot =
+                box(model, "hot", 2, new String[] {"-1e-6[m]", "-1", "-1"}, new String[] {"1e-6[m]", "1", "1"});
+        hot.set("condition", "inside");
+        SelectionFeature cold = box(model,
+                "cold",
                 2,
                 new String[] {"0.1[m]-1e-6[m]", "-1", "-1"},
                 new String[] {"0.1[m]+1e-6[m]", "1", "1"});
-        right.set("condition", "inside");
+        cold.set("condition", "inside");
+        expect("hot face", 1, hot.entities());
+        expect("cold face", 1, cold.entities());
+
         model.component("comp1").material().create("mat1", "Common");
         model.component("comp1").material("mat1").propertyGroup("def").set("thermalconductivity", "10[W/(m*K)]");
         model.component("comp1").physics().create("ht", "HeatTransfer", "geom1");
-        model.component("comp1").physics("ht").create("hot", "TemperatureBoundary", 2);
-        model.component("comp1").physics("ht").feature("hot").selection().named("left");
-        model.component("comp1").physics("ht").feature("hot").set("T0", "373.15[K]");
-        model.component("comp1").physics("ht").create("cold", "TemperatureBoundary", 2);
-        model.component("comp1").physics("ht").feature("cold").selection().named("right");
-        model.component("comp1").physics("ht").feature("cold").set("T0", "273.15[K]");
+        model.component("comp1").physics("ht").create("temp", "TemperatureBoundary", 2);
+        model.component("comp1").physics("ht").feature("temp").selection().named("hot");
+        model.component("comp1").physics("ht").feature("temp").set("T0", "373.15[K]");
+        model.component("comp1").physics("ht").create("conv", "HeatFluxBoundary", 2);
+        model.component("comp1").physics("ht").feature("conv").selection().named("cold");
+        model.component("comp1").physics("ht").feature("conv").set("HeatFluxType", "ConvectiveHeatFlux");
+        model.component("comp1").physics("ht").feature("conv").set("h", "100[W/(m^2*K)]");
+        model.component("comp1").physics("ht").feature("conv").set("Text", "273.15[K]");
 
+        // Created before the solve: EvalGlobal resolves an operator that is part of the solved state.
         model.component("comp1").cpl().create("aveop1", "Average");
-        model.component("comp1").cpl("aveop1").selection().set(new int[] {1});
+        model.component("comp1").cpl("aveop1").selection().named("cold");
+        model.component("comp1").cpl().create("aveop2", "Average");
+        model.component("comp1").cpl("aveop2").selection().set(new int[] {1});
         model.component("comp1").cpl().create("intop1", "Integration");
         model.component("comp1").cpl("intop1").selection().set(new int[] {1});
 
@@ -504,15 +465,17 @@ public class ProbeSuite {
 
         model.result().numerical().create("gev1", "EvalGlobal");
         model.result().numerical("gev1").set("data", "dset1");
-        model.result().numerical("gev1").set("expr", new String[] {"aveop1(T)", "intop1(T)", "intop1(1)"});
+        model.result().numerical("gev1")
+                .set("expr", new String[] {"aveop1(T)", "aveop2(T)", "intop1(T)", "intop1(1)"});
         model.result().numerical("gev1").run();
         double[][] table = model.result().numerical("gev1").getReal();
-        if (table.length != 3 || table[0].length != 1) {
-            throw new IllegalStateException("EvalGlobal shape is not 3 x 1");
+        if (table.length != 4 || table[0].length != 1) {
+            throw new IllegalStateException("EvalGlobal shape is not 4 x 1");
         }
-        expectClose("volume average of a linear field", table[0][0], 323.15, 0.05);
-        expectClose("volume integral of a linear field", table[1][0], 0.32315, 5e-5);
-        expectClose("volume integral of one", table[2][0], 0.001, 1e-6);
+        expectClose("convective face average", table[0][0], 323.15, 0.01);
+        expectClose("volume average of a linear field", table[1][0], 348.15, 0.05);
+        expectClose("volume integral of a linear field", table[2][0], 0.34815, 5e-5);
+        expectClose("volume integral of one", table[3][0], 0.001, 1e-6);
 
         model.result().dataset().create("cpt1", "CutPoint3D");
         model.result().dataset("cpt1").set("pointx", 0.05);
@@ -526,7 +489,26 @@ public class ProbeSuite {
         if (point.length != 1 || point[0].length != 1) {
             throw new IllegalStateException("EvalPoint shape is not 1 x 1");
         }
-        expectClose("point value at the block centre", point[0][0], 323.15, 0.05);
+        expectClose("point value at the block centre", point[0][0], 348.15, 0.05);
+
+        model.result().export().create("data1", "Data");
+        model.result().export("data1").set("data", "dset1");
+        model.result().export("data1").set("expr", new String[] {"T"});
+        model.result().export("data1").set("filename", csv);
+        model.result().export("data1").run();
+
+        model.result().create("pg1", "PlotGroup3D");
+        model.result("pg1").create("surf1", "Surface");
+        model.result("pg1").feature("surf1").set("expr", "T");
+        model.result("pg1").run();
+        model.result().export().create("img1", "Image");
+        model.result().export("img1").set("plotgroup", "pg1");
+        model.result().export("img1").set("filename", png);
+        model.result().export("img1").run();
+        byte[] head = Files.readAllBytes(Path.of(png));
+        if (head.length < 8 || (head[0] & 0xFF) != 0x89 || head[1] != 'P' || head[2] != 'N') {
+            throw new IllegalStateException("image export did not write a PNG");
+        }
     }
 
     /** The ShapeProperty entry exposes per-interface element-order codes. */

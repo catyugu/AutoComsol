@@ -3,7 +3,7 @@ name = "autocomsol-lab"
 version = "0.0.0"
 description = "Local regression harness for the AutoComsol skill"
 requires-python = ">=3.11"
-dependencies = ["numpy>=2.0"]
+dependencies = ["numpy>=2.0", "scipy>=1.14"]
 
 [tool.uv]
 package = false

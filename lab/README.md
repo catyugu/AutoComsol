@@ -8,11 +8,11 @@
 
 ```text
 lab/
-├── run.py             # 编译 / 运行 / 全回归入口
+├── run.py             # 编译 / 回归 / 探针入口
 ├── cases.py           # 案例注册表（键 = Java 类名，单一事实源）
 ├── verification/      # 每个案例一个验证脚本 + common.py
 ├── probes/            # API 契约探针（见下）
-├── pyproject.toml     # numpy + ruff；用 uv 管理
+├── pyproject.toml     # numpy + scipy + ruff；用 uv 管理
 ├── build/             # 编译产物（ignored）
 └── runs/              # 每次运行的独立目录（ignored）
 ```
@@ -25,8 +25,9 @@ uv run python run.py probes               # API 契约探针：一次 COMSOL 进
 uv run python run.py sweep                # 常规回归：编译 + 逐案例运行 + 验证 + 汇总
 uv run python run.py sweep --all          # 完整集成回归：含 heavy 案例
 uv run python run.py sweep --keys EcSquareStationary,TRingTransient
-uv run python run.py all <Class> <run-dir> # 单案例调试
 ```
+
+单案例调试也用 `sweep --keys`，不另设入口；手工跑 Java 直接用 COMSOL 原生命令。
 
 `runs/aggregate-summary.md` 是回归结果；每个案例自己的 `health.json/health.md`
 在 `runs/<Class>/` 下。每次运行前该目录会被清空：**通过状态只由本次运行的
@@ -37,7 +38,9 @@ batch 退出码、日志错误横幅、声明的产物和验证脚本共同决�
 - PASS 判据在所有入口只有一套：batch 退出码 0、batch log 不含
   `/*****Error********/`、声明的产物全部存在、验证脚本 PASS。探针额外要求 stdout
   出现 `PROBES PASS` 且没有 `PROBE ... FAIL`。
-- 探针不保存 `.mph`，只声明 `heat.csv` 和 `heat.png` 两个产物。
+- 探针不保存 `.mph`，只声明 `thermal.csv` 和 `thermal.png` 两个产物。
+- 验证脚本用 numpy 和 scipy（求根、Bessel 函数），依赖声明在 `pyproject.toml`、
+  版本锁在 `uv.lock`；`uv sync` 之后 `run.py` 只用 `lab/.venv` 里的解释器。
 
 ## Python 代码风格
 
@@ -48,7 +51,8 @@ uv run ruff check .           # 静态检查
 ```
 
 - ruff 同时是 formatter 和 linter，配置在 `lab/pyproject.toml`：`line-length = 88`、
-  `target-version = "py311"`，规则集 `E,F,W,I,UP,B,SIM,RUF`。
+  `target-version = "py311"`，规则集 `F,W,I,UP,B,SIM,RUF`（未启用 `E`，行长交给
+  formatter）。
 - 版本在 `dev` 依赖里精确锁定（`ruff==0.17.5`）：格式由版本决定，同一棵树不能因为
   机器不同长出不同 diff；0.17.6 在本机无法创建缓存临时文件（os error 5），所以未升级。
 - 忽略 `E501`（代码宽度交给 formatter，中文说明行 formatter 拆不了）和 `RUF001-003`
@@ -72,8 +76,9 @@ uv run ruff check .           # 静态检查
 ## 探针
 
 `probes/` 放回答 API 问题的小程序：契约层查 feature 类型、键名、合法取值、默认值；
-行为层用一个有解析解的最小模型证明该调用真的生效（例如 1D 平板对流面温度、线性温度场的
-体平均与点值）。行为层探针会求解，但只解百级自由度的小模型。
+行为层用一个有解析解的最小模型证明该调用真的生效。行为层探针会求解，但只解百级到
+万级自由度的小模型，并且一个模型同时回答多个问题：3D 导热块同时给出命名边界选择、
+对流环境温度、原生边界平均、体平均与积分、点值以及 `Data`/`Image` 导出。
 
 探针结论写进对应的 `autocomsol/references/*.md`，并在条目末尾标注证据（探针名 + 日期），
 不留单独台账。`ProbeSuite` 每行输出单次耗时，便于发现变慢的探针。

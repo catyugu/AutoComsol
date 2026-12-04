@@ -17,7 +17,7 @@ model.result().export("data1").set("data", "dset1");
 - A 2D plot group needs a 2D dataset: `PlotGroup2D` fails with "Invalid dataset type" when the bound dataset is 3D.
 - A point dataset is `CutPoint3D`; a bare `CutPoint`, and the dataset types `Point` and `Interp`, are rejected with "Operation cannot be created in this context" (see the point-value section below).
 
-Evidence: all reference cases (dataset binding), `ProbeSuite` (`results.native`, `CutPoint3D`), COMSOL 6.2, 2026-12-04.
+Evidence: all reference cases (dataset binding), `ProbeSuite` (`thermal.native_results`, `CutPoint3D`), COMSOL 6.2, 2026-12-04.
 
 ## Data export (`Data`)
 
@@ -142,9 +142,14 @@ A coupling operator plus an evaluation node returns a number in batch; the equiv
 node builds and saves but does not return its value.
 
 ```java
+// Before study().run(): the couplings the evaluation will resolve.
 model.component("comp1").cpl().create("aveop1", "Average");
 model.component("comp1").cpl("aveop1").selection().named("geom1_blk1_dom");
+model.component("comp1").cpl().create("intop1", "Integration");
+model.component("comp1").cpl("intop1").selection().named("geom1_blk1_dom");
+model.study("std1").run();
 
+// After the solve: one global table holds every expression.
 model.result().numerical().create("gev1", "EvalGlobal");
 model.result().numerical("gev1").set("data", "dset1");
 model.result().numerical("gev1").set("expr",
@@ -153,13 +158,17 @@ model.result().numerical("gev1").run();
 double[][] table = model.result().numerical("gev1").getReal();
 ```
 
-- Create the coupling before `study().run()`. `EvalGlobal` resolves the operator from the solved
-  model state, and a coupling added afterwards fails with "Unknown function or operator".
+- The two blocks are different phases. The couplings must exist before `study().run()`: `EvalGlobal`
+  resolves the operator from the solved model state, and a coupling added afterwards fails with
+  "Unknown function or operator". The evaluation node is created after the solve.
+- `Average` and `Integration` are separate component couplings (`cpl()`), each created and bound on
+  its own; averaging does not integrate. Bind them to a named selection or explicit ids.
+  `aveop1(T)` is a volume average, `intop1(T)` the volume integral and `intop1(1)` the volume.
+- `geom1_blk1_dom` is the selection a geometry feature publishes (`selresult`), not a tag chosen at
+  the call site; an own box or explicit selection has to be created first (selections.md).
 - `getReal()` is expression-major: one row per expression, one column per evaluation point. A
   stationary run returns `n x 1`; a transient run returns one column per stored time step.
 - Recover the time values as another expression (`"t"`) instead of assuming the step order.
-- `Average` and `Integration` are component couplings (`cpl()`); bind them to a named selection or
-  explicit ids. `aveop1(T)` is a volume average and `intop1(1)` the volume it integrates over.
 - `AvVolume`, `IntVolume`, `AvSurface` and `IntSurface` accept `data` and `expr`, run without an
   error, and return zeros from `getReal()` in batch. Do not use them as a result path.
 
@@ -184,9 +193,9 @@ model.result().numerical("pt1").run();
 - For a time series, read the `EvalGlobal` table as above, or add a `PlotGroup1D` with a `Global`
   feature and export it as `Plot` (see the `Plot` export section above).
 
-Evidence: `ProbeSuite` (`results.native`: volume average 323.15 K, integral 0.32315 K\*m^3, point
-323.15 K on a linear field), `EcTSmCubeTransient` (native transient averages), COMSOL 6.2,
-2026-12-04.
+Evidence: `ProbeSuite` (`thermal.native_results`: convective face average 323.15 K, volume average
+348.15 K, integral 0.34815 K\*m^3, volume 0.001 m^3, centre point 348.15 K on a linear field),
+`EcTSmCubeTransient` (native transient averages), COMSOL 6.2, 2026-12-04.
 
 ## Export type and property map
 

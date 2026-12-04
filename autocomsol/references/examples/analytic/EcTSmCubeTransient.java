@@ -124,9 +124,7 @@ public class EcTSmCubeTransient {
         model.study().create("std1");
         model.study("std1").create("time", "Transient");
         model.study("std1").feature("time").set("tlist",
-                "range(0,100[s],500[s]) range(500,500,1000[s]) "
-                        + "range(1000,1000,2000[s]) range(2000,2000,4000[s]) "
-                        + "range(4000,2000,6000[s])");
+                "range(0,100[s],500[s]) range(1000,1000,2000[s]) range(4000,2000,6000[s])");
         model.study("std1").run();
 
         String csvOut = args.length > 1 ? args[1] : "EcTSmCubeTransient.csv";

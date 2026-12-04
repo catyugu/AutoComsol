@@ -81,11 +81,11 @@ slabSize.set("hmax", "mh_slab");
 
 - `named()` lives on the local selection itself; it is not available after `.geom(...)`, which returns the plain `Selection` interface. A named binding therefore needs no dimension argument.
 - Explicit ids need `.geom("geom1", <dim>)`: `selection().set(int[])` alone fails with "No entity dimension specified". Validated dimensions are 3 for domains and 2 for faces in a 3D model.
-- The named binding re-resolves when the geometry is rebuilt. On a 0.1 m block, a named 2 mm face size produced 52588 elements, exactly the explicit-id result, against 16555 for the coarse volume and 638599 for 3 mm everywhere.
-- The binding must sit on the mesher's `Size`. A `Size` created on the mesh sequence (`mesh("mesh1").create("size1", "Size")`) with the same named selection did not refine at all: its element count equalled the coarse volume (16555). Placement, not the named selection, changes the behaviour; the earlier whole-model refinement was not reproduced with this sequence-level form.
+- The named binding re-resolves when the geometry is rebuilt. On a 0.05 m block with a 5 mm volume size, a named 1.5 mm face size and the same explicit face ids both give 30744 elements against 16555 without the local size: the two bindings are interchangeable.
+- The binding must sit on the mesher's `Size`. A `Size` created on the mesh sequence (`mesh("mesh1").create("size1", "Size")`) with the same named selection and the same size refines nothing: its element count equals the coarse volume (16555). Placement, not the named selection, changes the behaviour.
 - Take explicit ids from a selection rather than a guess; the selection remains the intent even when its ids are read at build time.
 
-Evidence: `ProbeSuite` (`mesh.named_size`: base 16555, named local 52588, 3 mm global 638599), `examples/analytic/SmPlateHoleStationary.java` (named wall refinement, 13720 elements), `examples/analytic/EmwSlabSweepFrequency.java` (domain refinement via Box ids), COMSOL 6.2, 2026-12-04.
+Evidence: `ProbeSuite` (`mesh.named_size`: coarse 16555, named 30744, explicit 30744, sequence-level 16555), `examples/analytic/SmPlateHoleStationary.java` (named wall refinement, 13720 elements), `examples/analytic/EmwSlabSweepFrequency.java` (domain refinement via Box ids), COMSOL 6.2, 2026-12-04.
 
 ## IdenticalMesh for periodic pairs
 

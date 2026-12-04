@@ -7,8 +7,6 @@ case's verification script in ``lab/verification``.
 
 Usage:
     python run.py compile                          compile every example
-    python run.py run <Class> <run-dir> [args...]  run an already compiled class
-    python run.py all <Class> <run-dir> [args...]  compile then run
     python run.py sweep [--all] [--keys K1,K2]     compile, run, verify cases
     python run.py probes                           compile and run the API probes
 
@@ -178,9 +176,6 @@ def run_batch(
             "missing_artifacts": [],
             "elapsed_sec": 0.0,
         }
-
-    if not args:
-        args = [str(run_dir / f"{class_name}.mph"), str(run_dir / "field.csv")]
 
     batch_log = run_dir / "batch.log"
     started = time.time()
@@ -382,8 +377,8 @@ def probes():
         "ProbeSuite",
         run_dir,
         [
-            str(run_dir / "heat.csv"),
-            str(run_dir / "heat.png"),
+            str(run_dir / "thermal.csv"),
+            str(run_dir / "thermal.png"),
         ],
         build_dir=BUILD_PROBES,
     )
@@ -434,19 +429,6 @@ def main(argv):
 
     if action == "probes":
         return probes()
-
-    if action in ("run", "all"):
-        if len(argv) < 4:
-            sys.exit("usage: run.py run|all <Class> <run-dir> [args...]")
-        class_name, run_dir, args = argv[2], argv[3], argv[4:]
-        if action == "all" and compile_examples() != 0:
-            return 1
-        _, status = run_batch(class_name, run_dir, args)
-        print(json.dumps(status, indent=2))
-        reasons = batch_failures(status)
-        if reasons:
-            print(f"[run] FAIL: {'; '.join(reasons)}", file=sys.stderr)
-        return 0 if not reasons else 1
 
     if action == "sweep":
         keys, run_all = parse_sweep_flags(argv[2:])

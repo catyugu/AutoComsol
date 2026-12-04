@@ -146,7 +146,7 @@ The arithmetic mean of sampled field values is not a volume average, and the dif
 - Reserve plain means for quantities that are constant by construction: an imposed Dirichlet value, or a boundary flux that is uniform by symmetry.
 - A face mean over nodes is legitimate when symmetry makes the face value uniform; that reason, not the fact that a face is a surface, is what licenses it. Even then the native boundary average is cheaper to defend.
 
-Evidence: `EcTSmCubeTransient` (native volume averages for `sigma_x = -E alpha (<T> - Tref)`), `ProbeSuite` (`results.native`, `thermal.named_selection_solve`); COMSOL 6.2, 2026-12-04.
+Evidence: `EcTSmCubeTransient` (native volume averages for `sigma_x = -E alpha (<T> - Tref)`), `ProbeSuite` (`thermal.native_results`: volume average 348.15 K, integral 0.34815 K\*m^3); COMSOL 6.2, 2026-12-04.
 
 ## Export deliberately
 

@@ -123,7 +123,7 @@ model.component("comp1").physics("ht").feature("hf1").set("Text", "293.15[K]");
 - `Text_src` accepts only `userdef`, so `Text` is always a user expression.
 - GUI-serialized models carry both keys with `minput_temperature` left at `293.15[K]` while `Text` holds the physical ambient — read `Text` when mining a model for its ambient temperature.
 
-Evidence: 1D conduction slab probe with a convective end face and an analytic end temperature, COMSOL 6.2.
+Evidence: 3D conduction block probe with a convective end face at hL/k = 1 and an analytic end temperature (`ProbeSuite` `thermal.native_results`), COMSOL 6.2, 2026-12-04.
 
 ## Wave ports and Floquet periodic conditions
 
