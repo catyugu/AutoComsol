@@ -19,6 +19,8 @@ Use these as local COMSOL 6.2 evidence. Read the linked full Java case before ap
 | Eigenfrequency study | `study("std1").create("eig","Eigenfrequency")` | `set("neigsactive","on")` + `set("neigs","4")`. Read mode frequencies via a `PlotGroup1D` `"Global"` plot of `freq` (no xdataexpr → default mode index x-axis) + `"Plot"` export. | `examples/analytic/SmCantileverEigenfrequency.java` |
 | Element order (p-refinement) | `physics().prop("ShapeProperty").set("order_<field>", "<code>")` — `Physics.prop(String)` returns a `PhysicsProp` (no reflection needed). The key is `order_` + the interface's own field name (`physics().field(tag).field()`, e.g. `displacement`, `electricfield`); component names are not keys. `getAllowedPropertyValues(key)` enumerates the accepted codes, and they differ per interface family. | A vector field's components are declared by the interface (`displacement` → `[u,v,w]`, `electricfield` → `[Ex,Ey,Ez]`), never set per component. Lagrange families (SolidMechanics, HeatTransfer, PressureAcoustics) take `1,2,2s,3,3s,4,4s,5`; Electrostatics/ConductiveMedia take `1,2,3,4,5` (no `s`); emw takes curl-element codes `1,1t2,2,2t2,…,7,7t2`; Shell only `1,2`; LaminarFlow exposes a single `order_fluid`. `s` = serendipity (equal to Lagrange on a simplex, fewer dofs on a quad/hex); `t2` = curl type 2 (different on a simplex too: 3D tet emw dofs 894 at `2` vs 1341 at `2t2`). The solver log prints "Quadratic Lagrange" for both `2` and `2t2` — compare dofs, not the log line. Higher p converges as O(h^(p+1)); quadratic Lagrange on a coarse mesh already reaches machine precision for bending stresses. | `examples/demonstration/FieldDiscretizationDemonstration.java` (API contract), `examples/analytic/SmCantileverBendingStationary.java` (numerical effect) |
 | PlotGroup3D surface plot + Image export | `result().create("pg3","PlotGroup3D")` + `export().create("img1","Image")` | Surface plot on a 3D model must use `PlotGroup3D` (a 2D plot group needs a 2D dataset). Image export needs an **absolute** filename path; do not set `size`/`width`/`height` (they reject). | `examples/analytic/TFinArrayStationary.java` |
+| Solid mechanics loads and constraints | `BoundaryLoad`, `Fixed`, `Roller`, `RigidMotionSuppression` | `LoadType` takes `ForceArea`, `TotalForce`, `FollowerPressure`, `Resultant`; `FperArea` is a three-component string array. `FixedConstraint` and `PrescribedDisplacement` are not registered on 6.2 — use `Fixed`/`Roller`, and add `RigidMotionSuppression` when only symmetry constraints are present. | `SmPlateHoleStationary.java` (Roller symmetry), `SmCantileverBendingStationary.java` (moment load) |
+| 2D geometry | `Rectangle`, `Circle` | 2D solids are `Rectangle`/`Circle`; `Block` is 3D-only. A 2D boundary feature (Fixed, Flux, Temperature) takes dimension `1`, a domain feature `2`. | `SmCantileverBendingStationary.java`, `TRingTransient.java` |
 | Geometry shape order (P2 mesh export) | `component().sorder("automatic"/"linear"/"quadratic"/"cubic"/"quartic")` + `result().export().create(tag,"Mesh")` | Default is `automatic`. Curved geometry then exports **second-order geometry elements** (`edg2`/`tri2`/`tet2`, 3/6/10 nodes per element, mid nodes after the corners); `sorder("linear")` exports `edg`/`tri`/`tet`. Purely planar geometry stays linear even with `sorder("quadratic")`, and `cubic`/`quartic` still export P2 — the Mesh export caps at second order. | `examples/analytic/EcHollowCylinderStationary.java` |
 
 For exact feature tags, properties, study creation, datasets, and exports, use `case-naming.md`, then inspect the full reference code.
@@ -76,5 +78,40 @@ Runtime behavior:
 - **Nonlinear material expressions**: a material property such as `thermalconductivity` may be set to a single expression string referencing the dependent variable (`"k0*(1+beta*(T-Tref))"`). Match the analytical validation with a variable transform when the property is nonlinear in the dependent variable.
 - **Derived values in batch**: `result().numerical().create("av1","AvVolume")` builds and serializes correctly, but `getReal()` returns an empty table `[[0.0]]` in a batch context (even after `computeResult()`/`getReal(true)`). Compute domain averages offline from the exported field CSV instead; a `"Global"` plot also cannot evaluate a spatial field variable (only global scalars such as S-parameters).
 - **Reading an exported `.mphtxt`**: the vertex table follows `<n> # number of mesh vertices` + `# Mesh vertex coordinates`; each element block is `<npe> <name> # type name`, then `# number of vertices per element`, `# number of elements`, `# Elements` and one node-index line per element. Second-order mid nodes follow the corner nodes (`tri2`: corners 0,1,2 then the mids of edges (0,1),(1,2),(2,0)). Verified offline in `scripts/verifications/analytic/ec_hollow_cylinder_stationary.py`.
+
+## Variables and entity numbering
+
+- Displacements are `u`, `v`, `w` with no `solid.` prefix; `solid.u` is undefined.
+- Stress components follow the component case of the interface: 3D SolidMechanics exports
+  `solid.sx/sy/sz` and 2D plane stress exports uppercase `solid.SX/SY/SXY`. `solid.mises` and
+  `solid.disp` (magnitude) exist in both. Export the components you assert on, not only the magnitude:
+  the magnitude mixes in Poisson contraction and cannot check an axial profile.
+- `Difference` orders domains with the subtracted body last: a cylinder-minus-cylinder shell
+  difference yields domain 1 = shell, domain 2 = core (validated on `EcTCylinderStationary`).
+- `material.selection().set(int[])` keeps the GEOMDIM selection type. Adding `.geom()` or
+  `.geom("geom1", 3)` to a material selection fails with "Selection type not allowed".
+- A geometry `GeomInfo` reports `getVertexDomain()` = -1 for every vertex, and `getVertex()`,
+  `getPVertex()`, `getVtx()` are mesh-only operations ("Unsupported operation").
+  `getVertexCoord()` returns a 3×N array (rows x, y, z), not one row per vertex.
+
+## Results and export
+
+- A 3D model needs `PlotGroup3D`; `PlotGroup2D` fails with "Invalid dataset type" unless the
+  dataset is 2D.
+- Export scalars through `PlotGroup1D` + `Global` + a `Plot` export. A `Data` export on a 3D
+  solution dataset expands to every mesh node (times every frequency), and its columns are
+  ordered expression-major: all points of the first expression, then all points of the next.
+- `dataset("dpt1", "CutPoint")` is rejected with "Operation cannot be created in this context".
+- A `Global` plot evaluates global scalars only (`freq`, S-parameters); a field variable such as
+  `T` is undefined there.
+
+## Interfaces that exist but do not do what the name suggests
+
+- ACDC interface strings: `ConductiveMedia`, `Electrostatics`, `InductionCurrents`,
+  `MagneticFieldsCurrentsOnly`, `ElectricInductionCurrents` are registered;
+  `MagneticFields`, `MagneticFieldsNoCurrents`, `MagneticAndElectricFields` are not
+  ("Unknown physics interface").
+- `SolidMechanics` accepts `prop("AddMixedFormPressure").set("AddMixedFormPressure", "1")` but adds
+  no pressure field and no `order_pressure` key on 6.2 — there is no u/p mixed-discretization API.
 
 Search the reference examples before substituting an unverified interface or property name.

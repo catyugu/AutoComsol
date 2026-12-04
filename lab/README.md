@@ -1,0 +1,50 @@
+# lab — 本地验证环境
+
+`lab/` 只做三件事：编译 `autocomsol/references/examples/` 里的 Java 参考，用
+`comsolbatch` 跑通，再用 `verification/` 里的脚本独立复核数值。它不保存案例源码的
+第二份副本，也不是发布物的一部分。
+
+## 目录
+
+```text
+lab/
+├── run.py             # 编译 / 运行 / 全回归入口
+├── cases.py           # 案例注册表（键 = Java 类名，单一事实源）
+├── verification/      # 每个案例一个验证脚本 + common.py
+├── probes/            # API 契约探针（见下）
+├── pyproject.toml     # numpy；用 uv 管理
+├── build/             # 编译产物（ignored）
+└── runs/              # 每次运行的独立目录（ignored）
+```
+
+## 命令
+
+```powershell
+uv sync                                   # 首次：创建 lab/.venv
+uv run python run.py sweep                # 全量回归：编译 + 逐案例运行 + 验证 + 汇总
+uv run python run.py sweep --keys EcSquareStationary,TRingTransient
+uv run python run.py all <Class> <run-dir> # 单案例调试
+```
+
+`runs/aggregate-summary.md` 是回归结果；每个案例自己的 `health.json/health.md`
+在 `runs/<Class>/` 下。每次运行前该目录会被清空：**通过状态只由本次运行的
+batch 退出码、日志标志、导出文件和验证脚本共同决定**，不会复用上一次的产物。
+
+## 本机环境（COMSOL 6.2）
+
+- `comsolcompile` / `comsolbatch` 位于 `D:\Program Files\COMSOL\COMSOL62\Multiphysics\bin\win64`，
+  已在 PATH 中；也可用 `COMSOL_COMPILE` / `COMSOL_BATCH` 指定。
+- 编译必须用 COMSOL 自带 javac（`<root>/java/win64/jre/bin/javac.exe`）：系统 JDK 23 产出的
+  class 版本 67 会被内置 JRE 11 拒绝（"only recognizes up to 55.0"）。
+- `-np` 必须是显式核数，默认 `min(8, 物理核数)`，可用 `COMSOL_NP` 覆盖。`-np auto`
+  在 6.2 上会变成非法 JVM 选项，启动即失败且不写 batch log。
+- 小案例多核反而略慢；最大案例（`EcTSmCubeTransient`）在 8 核约 150–170 s。
+- `comsolbatch.ini` 固定 `-Xmx2g`，三场耦合的重型案例可能 LU 分解 OOM；这类案例
+  不进日常回归。
+- 案例之间串行，单案例内部并行：最大案例峰值内存约 4 GB。
+
+## 探针
+
+`probes/` 放只回答 API 契约问题的小程序（某个 feature 类型、键名、合法取值是否存在、
+默认值是多少、选择是否命中预期实体），不求解完整物理问题。探针结论写进对应的
+`autocomsol/references/*.md`，并在条目末尾标注证据（探针名 + 日期），不留单独台账。

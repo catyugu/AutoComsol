@@ -44,6 +44,29 @@ approximations and a downgrade trigger:
   displacement axis from the exported field rather than trusting solver ordering —
   validated on `SmCantileverEigenfrequency` (Euler–Bernoulli f1/f2).
 
+## Test the premise, not the threshold
+
+An analytical comparison rests on premises: a mid-plane solution assumes end effects are
+negligible, a 1D fin assumes low Biot number, a clean zone assumes Saint-Venant decay. When a
+check lands near its tolerance, measure the premise before relaxing the threshold. On
+`EcTCylinderStationary` a mid-plane profile failed at 3.08 K only because the end-face cooling
+premise did not hold at L/D = 3.3; lengthening the cylinder to L/D = 6.7 brought the same check
+to 0.27 K with a 10x margin. The earlier pass had been two errors cancelling (a 0.15 K ambient
+offset against a 3.1 K end-face deficit), which is exactly the state a threshold should not accept.
+
+## Averages: never the arithmetic mean of exported nodes
+
+The arithmetic mean of sampled field values is not a volume average:
+
+```text
+(1/N) * sum(T_i)  !=  (1/|V|) * integral_V T dV
+```
+
+The difference is first order on a non-uniform mesh and does not vanish under refinement.
+Use a COMSOL derived value (integration/average) when it works, or an element-volume-weighted
+sum over the exported mesh; reserve plain means for quantities that are constant by
+construction (an imposed Dirichlet value, a boundary flux that is uniform by symmetry).
+
 ## Export deliberately
 
 - Export values valid for the selected dataset and entity dimension.

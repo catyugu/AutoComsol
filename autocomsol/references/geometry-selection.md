@@ -24,6 +24,17 @@ Call `faceParamRange(face)` before `faceX`. Use the midpoint of each returned pa
 
 Read `examples/analytic/EcTCylinderStationary.java` for core/shell identification, and `examples/physical/EcTSmBusbarStationary.java` for exterior-face and bolt-end identification.
 
+## GeomInfo limits
+
+- `getVertexDomain()` on a geometry `GeomInfo` returns -1 for every vertex; `getVertex()`,
+  `getPVertex()`, and `getVtx()` are mesh operations and throw "Unsupported operation".
+- `getVertexCoord()` is a 3×N array (rows are x, y, z coordinates, columns vertices).
+- `faceParamRange` for a planar face returns percentage bounds such as `[-0.6, 100.6, -0.6, 100.6]`,
+  and a cylindrical wall returns `[angle, 0..100]`. Take the midpoint of each returned interval
+  instead of assuming `[0, 1]`.
+- `edgeX` indices agreed with the physics selection numbering on the validated square plate
+  (edges 1..4 = left, bottom, top, right). That is evidence for `edgeX`, not a numbering rule.
+
 ## Ordering caveat
 
 Face numbering is not consistently ordered across `getAdj(2, 3)`, `getUpDown()`, and
