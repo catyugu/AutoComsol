@@ -38,6 +38,9 @@ from common import check, emit_report, load_csv
 
 CASE_KEY = "TRingTransient"
 
+# Java `std1` 的 tlist 展开结果 (tmax = 3000 s), 时间步必须与它完全一致。
+STUDY_TIMES = (0.0, 100.0, 200.0, 300.0, 400.0, 500.0, 1500.0, 3000.0)
+
 # ---- 物理参数 (与 TRingTransient.java 一致) ----
 R_IN = 0.2
 R_OUT = 0.5
@@ -143,17 +146,6 @@ def T_analytic(r, t):
     return analytic_t(r, t, lam, c, u)
 
 
-# ---- CSV 解析 ----
-def parse_time_columns(headers):
-    """从列头提取 (col_index, time) 对。列名形如 'T (K) @ t=100'。"""
-    times = []
-    for i, h in enumerate(headers):
-        m = re.search(r"@ t=([0-9.eE+-]+)", h)
-        if m:
-            times.append((i, float(m.group(1))))
-    return times
-
-
 def r_of(x, y):
     return math.sqrt(x * x + y * y)
 
@@ -172,22 +164,31 @@ def main():
         checks.append(check("data_present", False, None, "non-empty CSV", "rows"))
         return emit_report(CASE_KEY, csv_path, checks, json_out, md_out)
 
-    # 解析时间列
-    times = parse_time_columns(headers)
-    if not times:
-        checks.append(
-            check("time_columns", False, None, "no '@ t=' columns found", "s")
+    # ---- time_coverage: 时间步取到毫秒, 必须正好等于声明的 tlist, 重复即不等 ----
+    times = [
+        (i, round(float(m.group(1)), 3))
+        for i, h in enumerate(headers)
+        if (m := re.search(r"@ t=([0-9.eE+-]+)", h))
+    ]
+    steps = [t for _, t in times]
+    checks.append(
+        check(
+            "time_coverage",
+            steps == list(STUDY_TIMES),
+            len(steps),
+            f"{len(STUDY_TIMES)} declared steps, none repeated",
+            "steps",
         )
-        return emit_report(CASE_KEY, csv_path, checks, json_out, md_out)
-
-    # 去重保序 (range 拼接导致重复时刻)
-    seen = set()
-    uniq_times = []
-    for col, t in times:
-        if t not in seen:
-            seen.add(t)
-            uniq_times.append((col, t))
-    times = uniq_times
+    )
+    if steps != list(STUDY_TIMES):
+        return emit_report(
+            CASE_KEY,
+            csv_path,
+            checks,
+            json_out,
+            md_out,
+            evidence={"steps": steps, "declared": list(STUDY_TIMES)},
+        )
     print(f"detected {len(times)} time steps: {[t for _, t in times]}")
 
     # 按时间步收集 (r, T) 采样
@@ -244,8 +245,7 @@ def main():
 
     # ---- steady_analytic: 最晚时刻 ≈ 解析解 T(r, tmax) ----
     # tmax=3000s 尚未完全稳态(最低模特征时间~2460s), 对比完整解析解而非稳态 T_s。
-    last_t = max(times, key=lambda ct: ct[1])
-    col_last, t_last = last_t
+    col_last, t_last = times[-1]
     mids = [
         (r_of(row[0], row[1]), row[col_last])
         for row in rows

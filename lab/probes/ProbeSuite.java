@@ -332,19 +332,19 @@ public class ProbeSuite {
     }
 
     /**
-     * A Size child of the mesher accepts a named selection and binds the local size to that face; it
-     * produces the same mesh as the same explicit face ids, and a Size on the mesh sequence does not
-     * refine at all.
+     * A Size child of the mesher accepts a named selection and produces the same mesh as the same
+     * explicit face ids. A Size without a selection overrides a selection-bound size created before
+     * it, even when that size sits on the mesh sequence.
      */
     static void meshNamedSizeProbe(String tag) throws Exception {
         int base = meshElements(tag + "_base", "base");
         int named = meshElements(tag + "_named", "named");
         int explicit = meshElements(tag + "_explicit", "explicit");
-        int sequence = meshElements(tag + "_sequence", "sequence");
+        int overridden = meshElements(tag + "_overridden", "overridden");
         System.out.println("MESH_COUNTS base=" + base
                 + " named=" + named
                 + " explicit=" + explicit
-                + " sequence=" + sequence);
+                + " overridden=" + overridden);
         if (named != explicit) {
             throw new IllegalStateException(
                     "named and explicit local size differ: named=" + named + ", explicit=" + explicit);
@@ -352,16 +352,16 @@ public class ProbeSuite {
         if (!(base < named)) {
             throw new IllegalStateException("local size did not refine: base=" + base + ", named=" + named);
         }
-        if (sequence != base) {
-            throw new IllegalStateException(
-                    "sequence-level Size refined: sequence=" + sequence + ", base=" + base);
+        if (overridden != base) {
+            throw new IllegalStateException("later global size did not override: overridden=" + overridden
+                    + ", base=" + base);
         }
     }
 
     /**
      * Meshes one 0.05 m block. Variant "base" has no local size, "named" and "explicit" add the same
-     * 1.5 mm local size on the x = 0 face by name and by ids, "sequence" puts that size on the mesh
-     * sequence instead of the mesher.
+     * 1.5 mm local size on the x = 0 face by name and by ids, "overridden" puts that size on the mesh
+     * sequence and then adds a 5 mm global size on the mesher, which wins.
      */
     private static int meshElements(String modelTag, String variant) {
         try {
@@ -378,7 +378,7 @@ public class ProbeSuite {
             expect("wall face", 1, wall.entities());
 
             model.component("comp1").mesh().create("mesh1");
-            if (variant.equals("sequence")) {
+            if (variant.equals("overridden")) {
                 MeshFeature seq = model.component("comp1").mesh("mesh1").create("size_seq", "Size");
                 seq.selection().named("wall");
                 seq.set("custom", "on");
