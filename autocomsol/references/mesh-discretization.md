@@ -1,0 +1,149 @@
+# Mesh and discretization
+
+The mesh sequence sets element size and geometry shape order, while the physics `ShapeProperty` sets the interpolation order of the solution itself.
+
+## Mesh sequence and predefined size
+
+Creating a mesh sequence needs no dimension argument, and `autoMeshSize` writes one whole-sequence element-size level.
+
+```java
+model.component(comp).mesh().create("mesh1");
+model.component(comp).mesh("mesh1").autoMeshSize(3);
+model.component(comp).mesh("mesh1").run();
+```
+
+- `mesh().create(tag)` meshes the component geometry in that component's dimension; the sequence has no dimension parameter.
+- `autoMeshSize(n)` takes an integer level applied to the whole sequence; the validated levels are 2 (`EcSquareStationary`), 3 (`TFinArrayStationary`) and 4 (`EcTSmCubeTransient`).
+- `run()` must be called before the study step; the mesh is never built implicitly by `study().run()`.
+- A sequence with no size control at all runs on the default element size, which is what the conduction-slab probe does.
+
+Evidence: `examples/analytic/EcSquareStationary.java`, `TFinArrayStationary` (case removed in the 2026-12 cleanup), `examples/analytic/EcTSmCubeTransient.java`, `lab/probes/ProbeSuite.java` (unsized mesh), COMSOL 6.2.
+
+## FreeTet, FreeTri and a child Size
+
+`FreeTet` is the 3D volume mesher and `FreeTri` the 2D one; element size control is a `Size` child of the mesher operation.
+
+```java
+MeshSequence mesh = model.component(comp).mesh("mesh1");
+MeshFeature ftet = mesh.create("ftet1", "FreeTet");
+MeshFeature size1 = ftet.create("size1", "Size");
+size1.set("custom", "on");
+size1.set("hmax", "0.01[m]");
+size1.set("hmin", "0.001[m]");
+size1.set("hcurve", 0.6);
+size1.set("hgrad", 1.5);
+mesh.run();
+```
+
+- The `Size` node is created on the mesher feature (`ftet.create(...)`), not on the sequence; several `Size` children may hang off the same mesher.
+- `custom="on"` activates the overrides; every validated `Size` sets it.
+- `hmax` and `hmin` are lengths and take expression strings with units; `hcurve` (curvature resolution) and `hgrad` (maximum growth rate) are dimensionless doubles.
+- A `Size` with no selection applies to the whole sequence; a second `Size` with a selection refines only those entities (`SmPlateHoleStationary` combines a global size with a hole-face size, `SmCantileverEigenfrequency` uses one global size only).
+- `hmin` is optional: a local refinement may set `hmax` alone.
+
+Evidence: `examples/analytic/SmPlateHoleStationary.java`, `examples/analytic/EmwSlabSweepFrequency.java` (`hcurve`, `hgrad`), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (`FreeTri`), COMSOL 6.2.
+
+## Element-size selection requires a geometry and a dimension
+
+A local size selection must state the entity dimension and the entity ids.
+
+```java
+MeshFeature slabSize = ftet.create("size2", "Size");
+slabSize.selection().geom("geom1", 3).set(slabBox.entities());
+slabSize.set("custom", "on");
+slabSize.set("hmax", "mh_slab");
+```
+
+- `selection().set(int[])` alone fails with "No entity dimension specified"; give `.geom("geom1", <dim>)`.
+- Validated dimensions: 3 for domains and 2 for faces in a 3D model.
+- A `Size` selection bound through `.named(...)` did **not** restrict the refinement on 6.2: the size
+  applied to the whole model (a 3 mm face size turned an 80k-element mesh into 750k). Take the ids
+  from a spatial selection (`slabBox.entities()`) instead. `IdenticalMesh` groups are different and
+  do accept `.named(...)`.
+- The explicit ids therefore come from a selection, not from a guess; keep the selection as the
+  source of truth and read its entities at build time.
+
+Evidence: `examples/analytic/EmwSlabSweepFrequency.java` (domain refinement via Box ids), `examples/analytic/SmPlateHoleStationary.java`, COMSOL 6.2.
+
+## IdenticalMesh for periodic pairs
+
+`IdenticalMesh` forces matching node positions on two face groups, which a Floquet periodic condition requires.
+
+```java
+MeshSequence mesh = model.component(comp).mesh("mesh1");
+MeshFeature id1 = mesh.create("id1", "IdenticalMesh");
+id1.selection("group1").named("x_min");
+id1.selection("group2").named("x_max");
+MeshFeature id2 = mesh.create("id2", "IdenticalMesh");
+id2.selection("group1").named("y_min");
+id2.selection("group2").named("y_max");
+```
+
+- `group1` and `group2` each take one face selection; the two sides are then meshed with corresponding nodes.
+- It is required for a `PeriodicCondition` with `PeriodicType="Floquet"` between two faces: without a conforming mesh pair the periodic constraint has nothing to map.
+- Bind both groups to the same named face selections that the periodic conditions use, so the mesh pairing and the Floquet pairing cannot drift apart.
+- The `IdenticalMesh` nodes sit in the same sequence before the `FreeTet`; a sequence may contain several of them, one per face pair.
+
+Evidence: `examples/analytic/EmwSlabSweepFrequency.java` (two pairs, x and y), COMSOL 6.2.
+
+## Geometry shape order
+
+`component().sorder(...)` sets the shape-function order of the geometry and hence of the mesh geometry.
+
+```java
+model.component(comp).sorder("quadratic");
+model.component(comp).geom().create("geom1", 3);
+String readback = model.component(comp).sorder();
+```
+
+- Accepted values are `"automatic"`, `"linear"`, `"quadratic"`, `"cubic"` and `"quartic"`; the default is `"automatic"`, read back with `component().sorder()` on a fresh component.
+- Numeric strings are rejected: `"2"` raises "Invalid geometry shape function".
+- This knob changes the geometry/mesh shape functions only. It does not change the solution's interpolation order, which is the next section's `ShapeProperty`.
+- The mapping from this setting to the exported `.mphtxt` element types belongs to `results.md`; the only coupling from here is that the exported geometry element order follows `sorder`.
+
+Evidence: `EcHollowCylinderStationary` (case removed in the 2026-12 cleanup), `FieldDiscretizationDemonstration` (case removed in the 2026-12 cleanup) (readback), COMSOL 6.2.
+
+## Physics shape order
+
+The solution's interpolation order is a property of the physics interface, keyed by field name and stored on `ShapeProperty`.
+
+```java
+Physics solid = model.component(comp).physics("sm");
+PhysicsProp sp = solid.prop("ShapeProperty");
+sp.set("order_displacement", "2");
+System.out.println(sp.getString("order_displacement"));
+System.out.println(Arrays.toString(sp.getAllowedPropertyValues("order_displacement")));
+```
+
+- The key is `"order_"` plus the interface's own field name from `physics().field(tag).field()`; component names are not keys (`order_u` raises "Unknown parameter") and a bare `"order"` is rejected.
+- `prop("ShapeProperty")` returns a `PhysicsProp`; read `properties()`, `getString(key)` and `getAllowedPropertyValues(key)` before setting, because the legal codes differ per interface family.
+- A vector field's components are declared by the interface (`displacement` gives `[u, v, w]`, `electricfield` gives `[Ex, Ey, Ez]`); all components share one order and one element family, so a component is never set separately.
+
+| Interface family                                              | Key                              | Legal codes                                                   |
+| ------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------- |
+| SolidMechanics                                                | `order_displacement`             | `1`, `2`, `2s`, `3`, `3s`, `4`, `4s`, `5`                     |
+| HeatTransfer, PressureAcoustics                               | `order_temperature`              | `1`, `2`, `2s`, `3`, `3s`, `4`, `4s`, `5`                     |
+| Electrostatics, ConductiveMedia                               | `order_electricpotential`        | `1`, `2`, `3`, `4`, `5`                                       |
+| `ElectromagneticWaves`, `ElectromagneticWavesFrequencyDomain` | `order_electricfield`            | `1`, `1t2`, `2`, `2t2`, `3`, `3t2`, up to `7`, `7t2`          |
+| Shell                                                         | `order_<field>`                  | `1`, `2` only                                                 |
+| LaminarFlow                                                   | `order_fluid`                    | single key; velocity and pressure share it                    |
+| BEM interfaces, Beam Envelopes                                | `shapeorder`, no `order_` prefix | `p11`, `p21`, `p22`, `p32`, `p33`, `p43`, `p44`, `p54`, `p55` |
+
+Evidence: `FieldDiscretizationDemonstration` (case removed in the 2026-12 cleanup) (contract for every interface family), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (numeric effect), COMSOL 6.2.
+
+## Serendipity and curl codes
+
+The letter suffixes on a code select a different finite-element family, not a different polynomial degree.
+
+```java
+PhysicsProp sp = model.component(comp).physics("emw").prop("ShapeProperty");
+String[] codes = sp.getAllowedPropertyValues("order_electricfield");
+sp.set("order_electricfield", "2t2");
+```
+
+- `s` means serendipity: on a simplex it equals the same-order Lagrange element, on a quad or hex it carries fewer interior nodes and therefore fewer degrees of freedom.
+- `t2` means curl type 2, the tangential-continuous `H(curl)` family used for the emw electric field; it differs from plain `2` even on a simplex. A 3D tet emw field has 894 degrees of freedom at `2` and 1341 at `2t2`.
+- The solver log prints "Geometry shape function: Quadratic Lagrange" for both `2` and `2t2`, so the log line cannot identify the family. Compare the degree-of-freedom count in `batch.log` instead.
+- Order and mesh size are chosen together through convergence: the error falls as O(h^(p+1)), so quadratic Lagrange on a coarse mesh already reaches machine precision for bending stresses (sigma_xx error 1e-10 at `hmax` 0.4) where linear Lagrange stays O(h) (error 0.6 on the same mesh).
+
+Evidence: `FieldDiscretizationDemonstration` (case removed in the 2026-12 cleanup) (codes and dof counts), `SmCantileverBendingStationary` (case removed in the 2026-12 cleanup) (convergence), COMSOL 6.2.

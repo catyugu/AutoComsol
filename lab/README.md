@@ -23,6 +23,7 @@ lab/
 uv sync                                   # 首次：创建 lab/.venv
 uv run python run.py sweep                # 全量回归：编译 + 逐案例运行 + 验证 + 汇总
 uv run python run.py sweep --keys EcSquareStationary,TRingTransient
+uv run python run.py probes               # API 契约探针：一次 COMSOL 进程内跑完全部探针
 uv run python run.py all <Class> <run-dir> # 单案例调试
 ```
 

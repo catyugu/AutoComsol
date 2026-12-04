@@ -10,6 +10,7 @@ Usage:
     python run.py run <Class> <run-dir> [args...]  run an already compiled class
     python run.py all <Class> <run-dir> [args...]  compile then run
     python run.py sweep [--keys K1,K2]             compile, run, verify every case
+    python run.py probes                           compile and run the API probes
 
 Contract for a Java model's ``main``: args[0] is the MPH path to save, args[1]
 the field CSV path; any further args are case-specific extra outputs. The
@@ -35,7 +36,8 @@ from cases import CASES
 LAB = Path(__file__).resolve().parent
 ROOT = LAB.parent
 EXAMPLES = ROOT / "autocomsol" / "references" / "examples"
-BUILD_DIR = LAB / "build" / "classes"
+BUILD_EXAMPLES = LAB / "build" / "classes"
+BUILD_PROBES = LAB / "build" / "probes"
 RUNS_ROOT = LAB / "runs"
 VERIFICATION = LAB / "verification"
 
@@ -85,36 +87,44 @@ def compile_toolchain():
     return javac, api_jar
 
 
-def compile_examples():
-    """Compile every Java reference once; returns the javac exit code."""
-    sources = sorted(EXAMPLES.rglob("*.java"))
+def compile_sources(sources, label, build_dir):
+    """Compiles the given Java sources into build_dir; returns the javac exit code."""
     if not sources:
-        sys.exit(f"ERROR: no Java sources under {EXAMPLES}")
+        sys.exit(f"ERROR: no Java sources for '{label}'")
     javac, api_jar = compile_toolchain()
-    shutil.rmtree(BUILD_DIR, ignore_errors=True)
-    BUILD_DIR.mkdir(parents=True)
+    shutil.rmtree(build_dir, ignore_errors=True)
+    build_dir.mkdir(parents=True)
     proc = subprocess.run(
         [str(javac), "-encoding", "UTF-8", "-cp", str(api_jar),
-         "-d", str(BUILD_DIR), *map(str, sources)],
+         "-d", str(build_dir), *map(str, sources)],
         capture_output=True,
         text=True,
         encoding=locale.getencoding(),
         errors="replace",
     )
-    (LAB / "build" / "compile.stdout.log").write_text(proc.stdout or "", encoding="utf-8")
-    (LAB / "build" / "compile.stderr.log").write_text(proc.stderr or "", encoding="utf-8")
-    print(f"[compile] rc={proc.returncode} sources={len(sources)} out={BUILD_DIR}")
+    (LAB / "build" / f"{label}.compile.stdout.log").write_text(proc.stdout or "", encoding="utf-8")
+    (LAB / "build" / f"{label}.compile.stderr.log").write_text(proc.stderr or "", encoding="utf-8")
+    print(f"[compile] {label}: rc={proc.returncode} sources={len(sources)} out={build_dir}")
     if proc.returncode != 0:
         print((proc.stderr or "").strip(), file=sys.stderr)
     return proc.returncode
 
 
-def run_batch(class_name, run_dir, args, timeout=TIMEOUT_SEC, np=COMSOL_NP):
+def compile_examples():
+    return compile_sources(sorted(EXAMPLES.rglob("*.java")), "examples", BUILD_EXAMPLES)
+
+
+def compile_probes():
+    return compile_sources(sorted((LAB / "probes").glob("*.java")), "probes", BUILD_PROBES)
+
+
+def run_batch(class_name, run_dir, args, timeout=TIMEOUT_SEC, np=COMSOL_NP,
+              build_dir=BUILD_EXAMPLES):
     """Run one compiled class with comsolbatch; returns (rc, status)."""
     _, batch_cmd = comsol_commands()
     run_dir = Path(run_dir).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
-    class_file = BUILD_DIR / f"{class_name}.class"
+    class_file = Path(build_dir) / f"{class_name}.class"
     if not class_file.exists():
         return 2, {"class": class_name, "batch_rc": 2, "log_flags": "class missing"}
 
@@ -122,6 +132,7 @@ def run_batch(class_name, run_dir, args, timeout=TIMEOUT_SEC, np=COMSOL_NP):
         args = [str(run_dir / f"{class_name}.mph"), str(run_dir / "field.csv")]
 
     batch_log = run_dir / "batch.log"
+    started = time.time()
     proc = subprocess.run(
         [
             str(batch_cmd),
@@ -161,6 +172,7 @@ def run_batch(class_name, run_dir, args, timeout=TIMEOUT_SEC, np=COMSOL_NP):
     status = {
         "class": class_name,
         "batch_rc": proc.returncode,
+        "elapsed_sec": round(time.time() - started, 1),
         "mph_exists": any(p.suffix == ".mph" for p in run_dir.iterdir()),
         "log_flags": flags,
     }
@@ -290,6 +302,28 @@ def sweep(keys=None):
     return 0 if summary["aggregate_status"] == "PASS" else 1
 
 
+def probes():
+    """Compiles and runs the probe suite in one COMSOL process."""
+    if compile_probes() != 0:
+        print("[probes] compile failed", file=sys.stderr)
+        return 1
+    run_dir = RUNS_ROOT / "probes"
+    shutil.rmtree(run_dir, ignore_errors=True)
+    run_dir.mkdir(parents=True)
+    rc, status = run_batch(
+        "ProbeSuite", run_dir,
+        [str(run_dir / "probes.mph"), str(run_dir / "heat.csv"), str(run_dir / "heat.png")],
+        build_dir=BUILD_PROBES,
+    )
+    stdout = (run_dir / "run.stdout.log").read_text(encoding="utf-8", errors="replace")
+    for line in stdout.splitlines():
+        if line.startswith("PROBE ") and " FAIL " in line:
+            print(f"[probes] {line}", file=sys.stderr)
+    ok = rc == 0 and "PROBES PASS" in stdout
+    print(f"[probes] {'PASS' if ok else 'FAIL'} ({status['elapsed_sec']}s)")
+    return 0 if ok else 1
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -298,6 +332,9 @@ def main(argv):
 
     if action == "compile":
         return compile_examples()
+
+    if action == "probes":
+        return probes()
 
     if action in ("run", "all"):
         if len(argv) < 4:

@@ -1,6 +1,10 @@
-# Deterministic geometry selection
+# Deterministic geometry selection (fallback)
 
-Do not hard-code entity numbers. Create geometry, call `geom.run()`, then derive the entities needed by physics selections from `GeomInfo`.
+Use native named selections (`selections.md`) first. Reach for `GeomInfo` only when no
+box/ball/cylinder/adjacent/set selection expresses the criterion, and convert the sampled
+result into a named explicit selection so the physics setup never depends on numbering.
+
+Create geometry, call `geom.run()`, then derive the entities needed by physics selections from `GeomInfo`.
 
 ## 2D edges
 

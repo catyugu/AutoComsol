@@ -28,14 +28,23 @@ not by the Java program that built it.
 
 ## Reference routing
 
-- Compiling, batching, and judging a batch run: `references/command-usage.md`.
-- Interface names, feature tags, material properties, variable names, case
-  naming and tiers: `references/case-naming.md`.
-- Deriving entity selections from geometry information: `references/geometry-selection.md`.
-- Validated recipes and pitfalls by physics, coupling, geometry, material, mesh,
-  and discretization order: `references/physics-api-recipes.md`.
-- Acceptance checks and analytical-comparison pitfalls: `references/verification-guidelines.md`.
-- Validating an unknown API string: `references/api-validation-probes.md`.
+- Model parameters, geometry primitives, work planes, extrusions, revolves,
+  arrays, booleans: `references/model-geometry.md`.
+- Named selections, geometry-origin and cumulative selections, binding them to
+  physics and materials: `references/selections.md`.
+- Entity classification from geometry information (fallback only):
+  `references/geometry-selection.md`.
+- Materials, property groups, multi-material assignment, nonlinear properties:
+  `references/materials.md`.
+- Physics interfaces, boundary and load features, variable names, defaults:
+  `references/physics.md`.
+- Coupling nodes: `references/multiphysics.md`.
+- Meshes, local sizing, element order: `references/mesh-discretization.md`.
+- Study steps, solver limits, core counts: `references/study-solver.md`.
+- Datasets, plot groups, exports: `references/results.md`.
+- Compiling, batching, and judging a batch run: `references/execution.md`.
+- Acceptance checks and analytical-comparison pitfalls: `references/verification.md`.
+- Validating an unknown API string: `references/api-evidence.md`.
 
 ## Boundaries
 

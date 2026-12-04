@@ -23,8 +23,7 @@ AutoComsol 不是仿真软件，也不是 COMSOL 的二次封装，而是一个�
 ## 案例纪律
 
 - 保留条件：独特 API 模式或独特验证方法。仅物理场景不同、API 覆盖与既有案例重合的不入库。
-- 命名 `<物理场缩略名><模型概述><Study类型>`；缩略名 Es/Ec/T/Sm/EcT/TSm/EcTSm/Emw，
-  细节见 `autocomsol/references/case-naming.md`。
+- 命名 `<物理场缩略名><模型概述><Study类型>`；缩略名 Es/Ec/T/Sm/EcT/TSm/EcTSm/Emw。
 - 分层：`analytic/` 有解析解验证；`physical/` 只有流程可运行与物理合理性。
   API 演示型知识用探针承载，不新增案例层。
 
