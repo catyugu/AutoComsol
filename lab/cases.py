@@ -44,5 +44,7 @@ CASES = {
     "TmSlabNonlinear": Case("tm_slab_nonlinear.py", "analytic"),
     "TRingTransient": Case("t_ring_transient.py", "analytic"),
     # physical: flow runs, physical reasonableness only
-    "EcTSmBusbarStationary": Case("ec_tsm_busbar_stationary.py", "physical"),
+    "EcTSmBusbarStationary": Case(
+        "ec_tsm_busbar_stationary.py", "physical", ("reactions.csv",)
+    ),
 }

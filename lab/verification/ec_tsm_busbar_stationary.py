@@ -23,6 +23,7 @@ ec_tsm_busbar_stationary.py — 实验 EcTSmBusbar: 铜母线+钛螺栓 稳态�
 
 CSV 列: x,y,z,V (V),T (K),ec.normJ (A/m^2),ec.Qrh (W/m^3),
          solid.disp (m),solid.mises (N/m^2),solid.sx,solid.sy,solid.sz (N/m^2)。
+reactions.csv: rf_n = intop(solid.RFx), sx_n = intop(solid.sx) on the fixed bolt ends。
 
 用法:
     python ec_tsm_busbar_stationary.py <csv-path> <json-out> <md-out>
@@ -240,6 +241,37 @@ def main():
     else:
         checks.append(
             check("fixed_disp_zero", False, None, "no fixed-end samples", "m")
+        )
+
+    # ---- 5b. 支反力: solid.RFx 在 Fixed 面上为 0, intop(solid.sx) 为反力 ----
+    reactions_path = os.path.join(
+        os.path.dirname(os.path.abspath(csv_path)), "reactions.csv"
+    )
+    if os.path.exists(reactions_path):
+        with open(reactions_path, encoding="utf-8") as handle:
+            lines = [line.strip() for line in handle if line.strip()]
+        rf_n, sx_n = (float(value) for value in lines[1].split(","))
+        checks.append(
+            check(
+                "fixed_reaction_variable_zero",
+                abs(rf_n) < 1e-6,
+                rf_n,
+                "|intop(solid.RFx)| < 1e-6 N on Fixed",
+                "N",
+            )
+        )
+        checks.append(
+            check(
+                "fixed_stress_integral",
+                abs(sx_n) > 1.0,
+                sx_n,
+                "|intop(solid.sx)| > 1 N on Fixed",
+                "N",
+            )
+        )
+    else:
+        checks.append(
+            check("reactions_present", False, None, "reactions.csv exists", "path")
         )
 
     # ---- 6. 位移/应力量级 ----

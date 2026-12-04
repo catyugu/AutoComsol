@@ -21,7 +21,7 @@ Evidence: all reference cases (dataset binding), `ProbeSuite` (`thermal.native_r
 
 ## Data export (`Data`)
 
-Writes field values of the bound dataset to a CSV, one column group per expression.
+Writes field values of the bound dataset to a CSV: one row per mesh vertex, coordinates first, then one column per expression.
 
 ```java
 model.result().export().create("data1", "Data");
@@ -32,12 +32,12 @@ model.result().export("data1").run();
 ```
 
 - Three properties: `data`, `filename` and `expr` (a `String[]`); `run()` writes the file.
-- On a 3D dataset the export expands to every mesh node, times every frequency for a frequency sweep.
-- Columns are expression-major: all points of the first expression, then all points of the next. Parse by expression block, not by a column triple per node.
-- A `Data` export is the only way to get a field value at every node. `EvalGlobal` returns one number per expression; use a coupling operator inside it for a domain average (next section).
+- The header starts with the coordinate columns (`x,y` or `X,Y`; the case varies, so parse it case-insensitively) and then one column per expression, e.g. `% X,Y,Z,T (K),solid.mises (N/m^2)`; one row per mesh **vertex**. A dataset with several stored solutions repeats the vertex block per solution, with the time or frequency in the block header.
+- A `Data` export is **vertex-based**: it does not carry the higher-order mid-edge nodes or quadrature points. A quadrature peak can sit above the nodal maximum (on the fuse, `solid.mises` read 751 MPa at the quadrature point and 661 MPa at the vertices); use a `Maximum` coupling through `EvalGlobal` when the check needs a peak, not the CSV maximum.
+- `EvalGlobal.getReal()` has a different layout: one row per expression, one column per evaluation point. Do not reuse the vertex-row parser for it.
 - The `expr` names are the validated variable names in physics.md.
 
-Evidence: EcSquareStationary, EcTCylinderStationary, EcTSmCubeTransient (all timesteps), COMSOL 6.2.
+Evidence: EcSquareStationary, EcTCylinderStationary, EcTSmCubeTransient (all timesteps); fuse probe (`field.csv` 11925 vertices vs 53350 elements, `solid.mises` 661 MPa nodal vs 751 MPa `maxop`), COMSOL 6.2, 2026-12-04.
 
 ## Scalar plots (`PlotGroup1D` with `Global`) and the `Plot` export
 
@@ -164,6 +164,14 @@ double[][] table = model.result().numerical("gev1").getReal();
 - `Average` and `Integration` are separate component couplings (`cpl()`), each created and bound on
   its own; averaging does not integrate. Bind them to a named selection or explicit ids.
   `aveop1(T)` is a volume average, `intop1(T)` the volume integral and `intop1(1)` the volume.
+- The same operators on a **boundary** selection average/integrate over that boundary; the
+  selection dimension decides. `intop_conv(h_conv*(T-T_amb))` is a convective heat-loss rate and
+  `intop_conv(1)` the wetted area; this is how a steady energy balance is closed.
+- `Maximum` is a component coupling as well; bind it to a domain or boundary and evaluate
+  `maxop1(T)` through `EvalGlobal`. It returns a value in batch where `AvVolume`/`IntVolume` return
+  zero. The result is the maximum over the operator's entity set, not necessarily the continuous
+  field maximum (the fuse centre read 0.002 K above `maxop`), so report the point and the operator
+  value together.
 - `geom1_blk1_dom` is the selection a geometry feature publishes (`selresult`), not a tag chosen at
   the call site; an own box or explicit selection has to be created first (selections.md).
 - `getReal()` is expression-major: one row per expression, one column per evaluation point. A
@@ -195,7 +203,8 @@ model.result().numerical("pt1").run();
 
 Evidence: `ProbeSuite` (`thermal.native_results`: convective face average 323.15 K, volume average
 348.15 K, integral 0.34815 K\*m^3, volume 0.001 m^3, centre point 348.15 K on a linear field),
-`EcTSmCubeTransient` (native transient averages), COMSOL 6.2, 2026-12-04.
+`EcTSmCubeTransient` (native transient averages), fuse probe (`intop_conv` boundary energy balance,
+`maxop_dom(solid.mises)` 751 MPa), COMSOL 6.2, 2026-12-04.
 
 ## Export type and property map
 

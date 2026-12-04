@@ -3,7 +3,9 @@ import com.comsol.model.MeshFeature;
 import com.comsol.model.Model;
 import com.comsol.model.SelectionFeature;
 import com.comsol.model.util.ModelUtil;
+import java.io.PrintWriter;
 import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * Steady electric-thermal-structural coupling in an L-shaped copper busbar with titanium bolts.
@@ -126,6 +128,11 @@ public class EcTSmBusbarStationary {
         fixed.set("entitydim", "2");
         fixed.set("input", new String[] {"high", "ground"});
 
+        // The reaction probe: solid.RFx is zero on a Fixed face, while intop(solid.sx) is the
+        // reaction. The scalar pair is written next to the field CSV for the verification script.
+        model.component(comp).cpl().create("intop_fix", "Integration");
+        model.component(comp).cpl("intop_fix").selection().named("fixed");
+
         SelectionFeature exterior = model.component(comp).selection().create("exterior", "Adjacent");
         exterior.set("entitydim", "3");
         exterior.set("outputdim", "2");
@@ -201,6 +208,19 @@ public class EcTSmBusbarStationary {
             "V", "T", "ec.normJ", "ec.Qrh", "solid.disp", "solid.mises",
             "solid.sx", "solid.sy", "solid.sz"});
         model.result().export("data1").run();
+
+        String reactionOut = args.length > 2 ? args[2] : "EcTSmBusbarStationary.reactions.csv";
+        model.result().numerical().create("gev_rf", "EvalGlobal");
+        model.result().numerical("gev_rf").set("data", "dset1");
+        model.result().numerical("gev_rf")
+                .set("expr", new String[] {"intop_fix(solid.RFx)", "intop_fix(solid.sx)"});
+        model.result().numerical("gev_rf").run();
+        double[][] reaction = model.result().numerical("gev_rf").getReal();
+        try (PrintWriter out = new PrintWriter(reactionOut, "UTF-8")) {
+            out.println("rf_n,sx_n");
+            out.printf(Locale.ROOT, "%.9g,%.9g%n", reaction[0][0], reaction[1][0]);
+        }
+        System.out.println("REACTION rf=" + reaction[0][0] + " sx=" + reaction[1][0]);
 
         model.save(args.length > 0 ? args[0] : "EcTSmBusbarStationary.mph");
         System.out.println("BUS_BAR_OK");

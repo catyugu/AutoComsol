@@ -176,8 +176,9 @@ model.result().export("data1").run();
 - Displacement variables carry no `solid.` prefix; `solid.u` fails with "Undefined variable".
 - Stress components follow the component case of the interface: 3D exports `solid.sx/sy/sz`, 2D plane stress exports `solid.SX/SY/SXY`. `solid.mises` and `solid.disp` exist in both.
 - Export the stress components, not only the magnitude: the magnitude mixes in Poisson contraction and cannot check an axial profile. The export mechanics are in results.md.
+- `solid.RFx`, `solid.RFy` and `solid.RFz` are reaction-force components, but a `Fixed` constraint is enforced by elimination: `intop_end(solid.RFx)` returned 0 on both fixed faces of the fuse probe. A reaction there has to come from `intop(solid.sx)` over the constrained face. An official `.mph` uses `-2*intop1(solid.RFx)` where the reaction is not eliminated; treat the variable as available but zero on a `Fixed` face.
 
-Evidence: cases named in the table, COMSOL 6.2.
+Evidence: cases named in the table; fuse probe (`solid.RFx` zero on `Fixed`, `intop(solid.sx)` reaction); COMSOL 6.2, 2026-12-04.
 
 ## Element order on a physics interface
 

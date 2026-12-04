@@ -17,6 +17,7 @@ model.component(comp).mesh("mesh1").run();
 - `run()` must be called before the study step; the mesh is never built implicitly by `study().run()`.
 - A sequence with no size control at all runs on the default element size, which is what the conduction-slab probe does.
 - `getNumElem()` right after `run()` reports the element count, so a size change can be priced without solving anything.
+- `autoMeshSize(n)` is a whole-sequence preset; the child `Size` route below is the alternative. Pick one route and check `getNumElem()` after `run()`; the `Size`-ordering rule below decides which local refinement survives.
 
 Evidence: `EcSquareStationary` (2), `TmSlabNonlinear` (3), `EcTSmCubeTransient` (5), `ProbeSuite` (unsized mesh); COMSOL 6.2.
 
@@ -81,12 +82,12 @@ slabSize.set("hmax", "mh_slab");
 
 - `named()` lives on the local selection itself; it is not available after `.geom(...)`, which returns the plain `Selection` interface. A named binding therefore needs no dimension argument.
 - Explicit ids need `.geom("geom1", <dim>)`: `selection().set(int[])` alone fails with "No entity dimension specified". Validated dimensions are 3 for domains and 2 for faces in a 3D model.
-- The named binding re-resolves when the geometry is rebuilt. On a 0.05 m block with a 5 mm global size, a named 1.5 mm face size and the same explicit face ids both give 30744 elements against 16555 without the local size: the two bindings are interchangeable.
-- Placement does not restrict the binding. A one-off run with both sizes on the mesh sequence (5 mm global, then 1.5 mm on the named face) gave the same 30744, so a sequence-level `Size` does honour its selection.
-- A `Size` without a selection sets the global size and overrides a selection-bound `Size` created before it, even when the selected `Size` sits on the mesh sequence: the same 1.5 mm named size followed by a 5 mm child `Size` on the mesher gives 16555 again. The earlier reading "a sequence-level `Size` ignores its selection" came from exactly this order; the later global size, not the placement, was the cause.
+- The named binding re-resolves when the geometry is rebuilt. On a 0.05 m block with a 5 mm global size, a named 1.5 mm face size and the same explicit ids both give 30744 elements against 16555 without the local size: the two bindings are interchangeable, and placement on the sequence or on the mesher does not change that.
+- A `Size` without a selection sets the global size and **overrides a selected `Size` created before it**, even when the selected node sits on the sequence: a 1.5 mm named face size followed by a 5 mm global size gives 16555 again. Create the global size first, then the selected sizes; `getNumElem()` after `run()` tells which mesh was built.
 - Take explicit ids from a selection rather than a guess; the selection remains the intent even when its ids are read at build time.
+- A thin plate needs a through-thickness budget: a global `hmax` at or above the thickness is not the controlling size; the geometry default controls the mesh. On the 1 mm fuse link, `hmax=1.0` and `1.6` both gave 8387 elements; `hmax=0.5` plus a 0.167 mm size on the neck faces gave 53350. Bind the local `Size` to the faces that carry the gradient and check `getNumElem()` before solving.
 
-Evidence: `ProbeSuite` (`mesh.named_size`: coarse 16555, named 30744, explicit 30744, and 16555 again after a later global size overrides the sequence-level local one), a one-off five-variant block run (`seq_global` 16555, `seq_named` 30744, `seq_named_then_global` 16555, `mesher_local` 30744, `current` 16555), `examples/analytic/SmPlateHoleStationary.java` (named wall refinement, 13720 elements), `examples/analytic/EmwSlabSweepFrequency.java` (domain refinement via Box ids), COMSOL 6.2, 2026-12-04.
+Evidence: `ProbeSuite` (`mesh.named_size`: coarse 16555, named 30744, explicit 30744, and 16555 after a later global size), `SmPlateHoleStationary` (named wall refinement, 13720 elements), `EmwSlabSweepFrequency` (domain refinement via Box ids), fuse probe (1 mm plate: 8387 at 1.0/1.6 mm, 53350 at 0.5 mm plus 0.167 mm on the neck), COMSOL 6.2, 2026-12-04.
 
 ## IdenticalMesh for periodic pairs
 

@@ -75,8 +75,12 @@ checks.append(check("sym_xy0", rel.max() <= 0.05, round(rel.max(), 4), "<= 0.05"
 - The excluded band is chosen from where the premise holds; widening it until the check passes is a threshold relaxation in disguise.
 - On `SmPlateHoleStationary` the clean zone is `x` from 0.08 to 0.45: below 0.08 the roller meets the curved hole rim, above 0.45 the load edge meets the symmetry line.
 - Report the number of clean-zone samples; a zone with ten points proves little.
+- State the denominator of a temperature tolerance. "10% or 5 K, whichever is larger" can mean 10%
+  of the peak rise or of each local rise; the readings diverge where the field is nearly flat. On
+  the fuse, 10% of the 1D peak rise allowed 8.49 K and passed at 6.61 K, while the strictest
+  per-sample local ratio was 1.09. Gate on one reading and report the other.
 
-Evidence: `SmPlateHoleStationary`; COMSOL 6.2.
+Evidence: `SmPlateHoleStationary`; fuse probe (peak-rise versus local-rise tolerance); COMSOL 6.2.
 
 ## Shape-ratio fits with a fitted base value
 
@@ -163,10 +167,11 @@ model.result().export("data1").run();
 
 - Export values valid for the selected dataset and entity dimension; do not use a global evaluation for a domain-only expression.
 - Save enough coordinates, time values, domain identifiers, and fields to reproduce the check offline.
-- On a 3D solution a `Data` export expands to every mesh node (times every frequency), and its columns are ordered expression-major.
+- A `Data` export writes one row per mesh **vertex**, with the coordinate columns (`x,y` or `X,Y`; the case varies, so parse case-insensitively) then one column per expression; a vertex CSV can miss a quadrature peak. `EvalGlobal.getReal()` is expression-major (one row per expression), a different layout.
 - A derived value that builds and serializes can still return zeros in batch; use a coupling operator when the check needs an integral or an average.
 
-Evidence: `EcTSmCubeTransient`, `EmwSlabSweepFrequency`; COMSOL 6.2.
+Evidence: `EcTSmCubeTransient`, `EmwSlabSweepFrequency`; fuse probe (`Data` vertex peak below the
+`Maximum` quadrature peak); COMSOL 6.2.
 
 ## A clean solve can still be a wrong model
 
@@ -177,5 +182,7 @@ A zero exit code and a plausible field do not prove the model; the failure modes
 - A partial selection: a boolean splits a boundary into patches, and a feature covering one patch is off by roughly half with no error from COMSOL.
 - A silent no-op: a mesh export on a model with no solved dataset raises nothing and writes no file.
 - Detect these with independent numerical checks at the level the claim needs; the batch gate in `execution.md` only proves the files exist and the log is clean.
+- A constitutive range: a linear elastic stress above yield is an upper bound, not a design stress. On the fuse the peak von Mises was 751 MPa against a 300-400 MPa yield; the one-way temperature and electric fields remain valid, but the stress must be reported as elastic-only. Check the peak against yield before presenting it.
 
-Evidence: `EcSquareStationary`, the `HeatFluxBoundary` probe, `SmPlateHoleStationary`; COMSOL 6.2.
+Evidence: `EcSquareStationary`, the `HeatFluxBoundary` probe, `SmPlateHoleStationary`; fuse probe
+(751 MPa peak versus 300-400 MPa yield); COMSOL 6.2.

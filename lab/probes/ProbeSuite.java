@@ -298,6 +298,61 @@ public class ProbeSuite {
         model.component("comp1").geom("geom1").feature("rev1").set("angtype", "full");
         model.component("comp1").geom("geom1").run();
         expectDomains("revolved annulus", 1, model);
+
+        // quickz centres an xy work plane; the inner sketch is not queryable even after the 3D run.
+        model.component("comp1").geom().create("geom2", 3);
+        com.comsol.model.GeomSequence g2 = model.component("comp1").geom("geom2");
+        g2.create("wp1", "WorkPlane");
+        g2.feature("wp1").set("quickplane", "xy");
+        g2.feature("wp1").set("quickz", "-0.05");
+        com.comsol.model.GeomSequence p2 = g2.feature("wp1").geom();
+        p2.create("r1", "Rectangle");
+        p2.feature("r1").set("size", new String[] {"0.1", "0.05"});
+        p2.feature("r1").set("pos", new String[] {"0", "0"});
+        p2.run();
+        g2.create("ext1", "Extrude");
+        g2.feature("ext1").selection("input").set(new String[] {"wp1"});
+        g2.feature("ext1").set("distance", "0.1");
+        g2.run();
+        if (g2.getNDomains() != 1) {
+            throw new IllegalStateException("work-plane extrude: expected 1 domain, got " + g2.getNDomains());
+        }
+        double[] bbox = g2.getBoundingBox();
+        expectClose("quickz z min", bbox[4], -0.05, 1e-9);
+        expectClose("quickz z max", bbox[5], 0.05, 1e-9);
+        try {
+            p2.getVertexCoord();
+            throw new IllegalStateException("inner work-plane sequence was queryable");
+        } catch (Throwable expected) {
+            String message = expected.toString();
+            if (!message.contains("no finalized geometry")) {
+                throw new IllegalStateException("unexpected inner-sequence failure: " + message, expected);
+            }
+        }
+
+        // intbnd="off" dissolves the seam between two touching 2D rectangles: 2 domains -> 1.
+        Model m2 = ModelUtil.create(tag + "_2d");
+        m2.component().create("comp1", true);
+        m2.component("comp1").geom().create("geom1", 2);
+        m2.component("comp1").geom("geom1").create("r1", "Rectangle");
+        m2.component("comp1").geom("geom1").feature("r1").set("size", new String[] {"0.1", "0.05"});
+        m2.component("comp1").geom("geom1").feature("r1").set("pos", new String[] {"0", "0"});
+        m2.component("comp1").geom("geom1").create("r2", "Rectangle");
+        m2.component("comp1").geom("geom1").feature("r2").set("size", new String[] {"0.1", "0.05"});
+        m2.component("comp1").geom("geom1").feature("r2").set("pos", new String[] {"0.1", "0"});
+        m2.component("comp1").geom("geom1").create("uni1", "Union");
+        m2.component("comp1").geom("geom1").feature("uni1").selection("input")
+                .set(new String[] {"r1", "r2"});
+        m2.component("comp1").geom("geom1").run();
+        if (m2.component("comp1").geom("geom1").getNDomains() != 2) {
+            throw new IllegalStateException("default intbnd should keep 2 domains");
+        }
+        m2.component("comp1").geom("geom1").feature("uni1").set("intbnd", "off");
+        m2.component("comp1").geom("geom1").run();
+        if (m2.component("comp1").geom("geom1").getNDomains() != 1) {
+            throw new IllegalStateException("intbnd=\"off\" should give 1 domain");
+        }
+        ModelUtil.remove(tag + "_2d");
     }
 
     /**
@@ -455,6 +510,10 @@ public class ProbeSuite {
         model.component("comp1").cpl("aveop2").selection().set(new int[] {1});
         model.component("comp1").cpl().create("intop1", "Integration");
         model.component("comp1").cpl("intop1").selection().set(new int[] {1});
+        model.component("comp1").cpl().create("intop_cold", "Integration");
+        model.component("comp1").cpl("intop_cold").selection().named("cold");
+        model.component("comp1").cpl().create("maxop1", "Maximum");
+        model.component("comp1").cpl("maxop1").selection().set(new int[] {1});
 
         model.component("comp1").mesh().create("mesh1");
         model.component("comp1").mesh("mesh1").autoMeshSize(3);
@@ -463,19 +522,30 @@ public class ProbeSuite {
         model.study("std1").create("stat", "Stationary");
         model.study("std1").run();
 
+        String[] exprs = {
+            "aveop1(T)",
+            "aveop2(T)",
+            "intop1(T)",
+            "intop1(1)",
+            "intop_cold(T)",
+            "intop_cold(1)",
+            "maxop1(T)"
+        };
         model.result().numerical().create("gev1", "EvalGlobal");
         model.result().numerical("gev1").set("data", "dset1");
-        model.result().numerical("gev1")
-                .set("expr", new String[] {"aveop1(T)", "aveop2(T)", "intop1(T)", "intop1(1)"});
+        model.result().numerical("gev1").set("expr", exprs);
         model.result().numerical("gev1").run();
         double[][] table = model.result().numerical("gev1").getReal();
-        if (table.length != 4 || table[0].length != 1) {
-            throw new IllegalStateException("EvalGlobal shape is not 4 x 1");
+        if (table.length != exprs.length || table[0].length != 1) {
+            throw new IllegalStateException("EvalGlobal shape is not " + exprs.length + " x 1");
         }
         expectClose("convective face average", table[0][0], 323.15, 0.01);
         expectClose("volume average of a linear field", table[1][0], 348.15, 0.05);
         expectClose("volume integral of a linear field", table[2][0], 0.34815, 5e-5);
         expectClose("volume integral of one", table[3][0], 0.001, 1e-6);
+        expectClose("boundary integral of the convective face", table[4][0], 3.2315, 1e-3);
+        expectClose("boundary area", table[5][0], 0.01, 1e-9);
+        expectClose("domain maximum", table[6][0], 373.15, 0.01);
 
         model.result().dataset().create("cpt1", "CutPoint3D");
         model.result().dataset("cpt1").set("pointx", 0.05);
@@ -496,6 +566,32 @@ public class ProbeSuite {
         model.result().export("data1").set("expr", new String[] {"T"});
         model.result().export("data1").set("filename", csv);
         model.result().export("data1").run();
+
+        List<String> csvLines = Files.readAllLines(Path.of(csv));
+        String dataHeader = csvLines.stream()
+                .filter(line -> line.toLowerCase().startsWith("% x,"))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Data header missing"));
+        if (!dataHeader.toLowerCase().contains("x,y,z,t")) {
+            throw new IllegalStateException("Data header is not x,y,z,T: " + dataHeader);
+        }
+        List<String> dataRows = new java.util.ArrayList<>();
+        for (String line : csvLines) {
+            if (!line.startsWith("%") && !line.isBlank()) {
+                dataRows.add(line);
+            }
+        }
+        if (dataRows.isEmpty() || dataRows.get(0).split(",").length != 4) {
+            throw new IllegalStateException("Data export is not one vertex per row with 4 columns");
+        }
+        double csvTMax = 0.0;
+        for (String row : dataRows) {
+            String[] cells = row.split(",");
+            csvTMax = Math.max(csvTMax, Double.parseDouble(cells[3]));
+        }
+        if (!(table[6][0] >= csvTMax - 1e-6)) {
+            throw new IllegalStateException("maxop(T) is below the vertex T maximum");
+        }
 
         model.result().create("pg1", "PlotGroup3D");
         model.result("pg1").create("surf1", "Surface");
