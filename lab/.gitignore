@@ -1,0 +1,14 @@
+# build and run artifacts
+build/
+runs/
+*.class
+*.log
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# scratch
+scratch/
