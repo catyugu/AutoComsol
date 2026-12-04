@@ -18,39 +18,44 @@ import os
 
 
 def _looks_like_header(line):
-    """判断 % 注释行是否实为表头（COMSOL 把列名写在 % 行）。
+    """判断一行是否为表头。
 
-    表头特征: 首字段为坐标名 x/y/X/Y（大小写不敏感），或行内含 '@ t='。
+    表头特征: 去掉前导 % 后首字段为坐标名 x/y/z/t（大小写不敏感），或行内含 '@ t='。
     """
-    first = line[0].strip().lower()
+    first = line[0].strip().lstrip("%").strip().lower()
     return first in ("x", "y", "z", "x (m)", "y (m)", "z (m)", "t") or any(
         "@ t=" in cell for cell in line
     )
 
 
 def load_csv(path):
-    """解析 COMSOL Data 导出 CSV。返回 (headers, rows[list of float lists])。
+    """解析 COMSOL Data 导出 CSV, 返回 (headers, rows)。
 
-    跳过 % 开头注释行；表头为第一行非注释非空行。
-    兼容瞬态导出: COMSOL 把列名写在 % 注释行里 (如 "% x,y,T (K) @ t=0,...")，
-    此时若 headers 尚未赋值且 % 行像表头, 也认作表头。
+    表头是第一条形如表头的 % 注释行, 没有时取第一条非注释行。之后每条数据行必须正好
+    有 len(headers) 列且可以全部解析为浮点数; 任何不符都带行号抛 ValueError, 不静默
+    丢弃数据行或截断多出的列。
     """
     headers = None
     rows = []
     with open(path, newline="", encoding="utf-8-sig") as f:
-        rd = csv.reader(f)
-        for line in rd:
-            if not line or line[0].startswith("%"):
+        for lineno, line in enumerate(csv.reader(f), 1):
+            if not line:
+                continue
+            if line[0].startswith("%"):
                 if headers is None and _looks_like_header(line):
                     headers = [h.strip() for h in line]
                 continue
             if headers is None:
                 headers = [h.strip() for h in line]
                 continue
+            if len(line) != len(headers):
+                raise ValueError(
+                    f"{path}:{lineno}: {len(line)} columns, expected {len(headers)}"
+                )
             try:
-                rows.append([float(v) for v in line[: len(headers)]])
-            except (ValueError, IndexError):
-                continue
+                rows.append([float(v) for v in line])
+            except ValueError:
+                raise ValueError(f"{path}:{lineno}: non-numeric value") from None
     return headers, rows
 
 

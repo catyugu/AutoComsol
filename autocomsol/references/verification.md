@@ -145,8 +145,9 @@ The arithmetic mean of sampled field values is not a volume average, and the dif
 - The difference does not vanish under refinement while the mesh stays non-uniform, so more elements do not rescue a plain mean.
 - Reserve plain means for quantities that are constant by construction: an imposed Dirichlet value, or a boundary flux that is uniform by symmetry.
 - A face mean over nodes is legitimate when symmetry makes the face value uniform; that reason, not the fact that a face is a surface, is what licenses it. Even then the native boundary average is cheaper to defend.
+- Compare each native average against the analytic value, not against another native output. A check such as `sigma_x = -E alpha (<T> - Tref)` reads both numbers from COMSOL, so a degenerate solution with zero stress and the initial temperature satisfies it; on `EcTSmCubeTransient` the analytic mean temperature is a one-line Fourier-series term.
 
-Evidence: `EcTSmCubeTransient` (native volume averages for `sigma_x = -E alpha (<T> - Tref)`), `ProbeSuite` (`thermal.native_results`: volume average 348.15 K, integral 0.34815 K\*m^3); COMSOL 6.2, 2026-12-04.
+Evidence: `EcTSmCubeTransient` (native volume averages checked against the analytic mean for `sigma_x = -E alpha (<T> - Tref)`; the degenerate zero-stress case fails both the mean-temperature and stress checks), `ProbeSuite` (`thermal.native_results`: volume average 348.15 K, integral 0.34815 K\*m^3); COMSOL 6.2, 2026-12-04.
 
 ## Export deliberately
 

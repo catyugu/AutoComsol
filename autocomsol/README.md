@@ -15,11 +15,11 @@ and the `name` field in `SKILL.md` must remain `autocomsol`.
 
 ### From a local checkout
 
-From the root of this repository, copy the checked-out directory into the Codex
+Copy the `autocomsol` subdirectory, not the repository root, into the Codex
 skills directory:
 
 ```powershell
-Copy-Item -Recurse -Force (Get-Item .) $env:USERPROFILE\.codex\skills
+Copy-Item -Recurse -Force .\autocomsol $env:USERPROFILE\.codex\skills
 ```
 
 Restart Codex or refresh its installed skills after copying. Invoke it
@@ -28,8 +28,7 @@ requests.
 
 ### From a Git repository
 
-Clone the repository into the parent directory of your choosing, then run the
-local-checkout command from the cloned `autocomsol` directory. Keep the
+Clone the repository and run the same command from the clone's root. Keep the
 directory contents together; `SKILL.md`, `agents/openai.yaml`, and `references/`
 are all required parts of this distribution.
 

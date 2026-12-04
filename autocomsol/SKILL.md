@@ -20,8 +20,10 @@ not by the Java program that built it.
    CSV post-processing. Probe geometry only for what native selections cannot
    express.
 4. For an API string that is not in the references, validate it at the lowest
-   cost that removes the uncertainty: jar listing for existence, an official
-   `.mph` for the exact string, a small probe for behavior.
+   cost that removes the uncertainty: start with the Java COMSOL itself
+   generates (Model File for Java, Record Code/Method), then a jar listing for
+   existence, an official `.mph` for the exact string, and a small probe for
+   behavior. `references/api-evidence.md` holds the order and the fallbacks.
 5. Verify numerically at the level the claim requires. A clean batch exit does
    not validate a model, and a high-fidelity solve is not needed to validate an
    API choice.

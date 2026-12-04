@@ -338,6 +338,10 @@ def write_summary(rows, skipped):
 
 
 def sweep(keys=None, run_all=False):
+    # A new run starts with no verdict on disk: an interrupted or failed run must
+    # not leave the previous summary looking current.
+    for name in ("aggregate-summary.json", "aggregate-summary.md"):
+        (RUNS_ROOT / name).unlink(missing_ok=True)
     if keys and run_all:
         sys.exit("ERROR: use either --keys or --all, not both")
     if keys:

@@ -25,12 +25,13 @@ CSV 列 (瞬态): % x,y,z,V (V) @ t=...,T (K) @ t=...,solid.sx (N/m^2) @ t=...,.
 检查:
   - time_coverage: field.csv 的时间步与 Java 声明的 tlist 一致, 无重复无缺失
   - native_averages: averages.csv 覆盖同一组时间步, 数值有限, 标准差非负
+  - T_volume_average: 原生体平均 T ≈ 解析体平均 T
   - V_linear: 所有时刻 V=V0·(x+a)/L
   - T_steady_profile: 末时刻 (t=6000 s) 中平面沿 x 对稳态解析解, 即求解确实到达稳态
   - T_transient_profile: 中平面 (x,t) 对傅里叶余弦级数解
   - sigma_x_uniform: 原生体标准差 σ_x < 5% |σ_x|
   - sigma_yz_zero: 原生体平均 σ_y, σ_z ≈ 0
-  - sigma_x_analytic: 原生体平均 σ_x ≈ -E·α·(原生体平均 T-Tref)
+  - sigma_x_analytic: 原生体平均 σ_x ≈ -E·α·(解析体平均 T-Tref)
     端部固定 u_x(±a)=0 由该解析解隐含验证 (解依赖此边界条件)。
 
 用法:
@@ -130,6 +131,19 @@ def T_analytic(x, t):
     return ts + acc
 
 
+def T_mean_analytic(t):
+    """体平均温度: 稳态抛物线的均值加余弦级数的均值。"""
+    steady = TINF + Q * A / H + Q * A * A / (3 * K)
+    if t == 0:
+        return TINF
+    lam, c = _ensure_cache()
+    modes = zip(lam, c, strict=True)
+    return steady + sum(
+        cn * math.exp(-THALF * lamn**2 * t) * math.sin(lamn * A) / (lamn * A)
+        for lamn, cn in modes
+    )
+
+
 _LAM = _C = None
 
 
@@ -145,31 +159,28 @@ def _ensure_cache(n_roots=60):
 def read_time_axis(headers):
     """解析列头的时间轴, 返回 (times, problems)。
 
-    times: [(t, cols)], 按时间升序, 只保留 V/T/sx 齐全的时间步; cols 把表达式名映射到
-    列号, 时间取到毫秒, 两个文件因此可以直接比较。problems 为空表示时间轴正好是声明的
-    tlist: 同一时刻出现多个 V 列 (tlist 重叠段) 或步数与声明不符都算问题。
+    times: [(t, cols)], 按导出顺序, 重复的时刻保留为独立条目; cols 把表达式名映射到
+    列号。problems 为空表示时间轴正好是声明的 tlist: 多出的时刻 (tlist 重叠段) 或
+    缺失的时刻都会让列表不相等。
     """
-    cols_at = {}
-    v_columns = {}
+    times = []
     for i, h in enumerate(headers):
         m = re.search(r"@ t=([0-9.eE+-]+)", h)
         if not m:
             continue
         t = round(float(m.group(1)), 3)
         name = h.split(" (")[0].strip().replace("solid.", "")
-        cols_at.setdefault(t, {})[name] = i
-        if name == "V":
-            v_columns[t] = v_columns.get(t, 0) + 1
-    times = [
-        (t, cols)
-        for t, cols in sorted(cols_at.items())
-        if all(k in cols for k in ("V", "T", "sx"))
-    ]
+        if times and times[-1][0] == t and name not in times[-1][1]:
+            times[-1][1][name] = i
+        else:
+            times.append((t, {name: i}))
+    times = [(t, cols) for t, cols in times if all(k in cols for k in ("V", "T", "sx"))]
     steps = [t for t, _ in times]
-    repeated = sorted(t for t, n in v_columns.items() if n > 1)
-    problems = [f"repeated steps: {repeated}"] if repeated else []
-    if steps != list(STUDY_TIMES):
-        problems.append(f"steps {steps} != declared {list(STUDY_TIMES)}")
+    problems = (
+        []
+        if steps == list(STUDY_TIMES)
+        else [f"steps {steps} != declared {list(STUDY_TIMES)}"]
+    )
     return times, problems
 
 
@@ -359,18 +370,35 @@ def main():
         )
     )
 
-    # ---- sigma_x_analytic: 原生体平均 σ_x = -E·α·(⟨T⟩-Tref) ----
+    # ---- T_volume_average: 原生体平均 T 对解析体平均 ----
+    # 解析均值同时是下面应力检查的参考值, 因此这里失败必然让应力检查失去意义。
+    t_devs = {t: abs(t_avg[t] - T_mean_analytic(t)) for t in t_avg}
+    t_worst_t = max(t_devs, key=t_devs.get)
+    checks.append(
+        check(
+            "T_volume_average",
+            t_devs[t_worst_t] < 0.2,
+            t_devs[t_worst_t],
+            "max|native volume mean T - analytic mean T| < 0.2 K",
+            "K",
+        )
+    )
+    checks[-1]["worst_at_t"] = t_worst_t
+
+    # ---- sigma_x_analytic: 原生体平均 σ_x = -E·α·(解析体平均 T-Tref) ----
     # 1D 杆理论: σ_x 全局均值精确 = -Eα⟨ΔT⟩ (等温横截面 + 端部固定)。
-    # 两端 <T> 与 σ_x 都由同一个 Average 耦合给出, 不再用节点算术平均。
-    devs_by_t = {t: abs(sx_avg[t] - (-E * ALPHA_T * (t_avg[t] - TREF))) for t in sx_avg}
+    # 参考温度来自解析解, 两个原生量 (T, σ_x) 因此互相独立地校验同一条物理关系。
+    devs_by_t = {
+        t: abs(sx_avg[t] - (-E * ALPHA_T * (T_mean_analytic(t) - TREF))) for t in sx_avg
+    }
     worst_sx_t = max(devs_by_t, key=devs_by_t.get)
-    ref = max(1.0, abs(-E * ALPHA_T * (t_avg[last_t] - TREF)))
+    ref = max(1.0, abs(-E * ALPHA_T * (T_mean_analytic(last_t) - TREF)))
     checks.append(
         check(
             "sigma_x_analytic",
             devs_by_t[worst_sx_t] < 0.05 * ref,
             devs_by_t[worst_sx_t],
-            "max|volume mean σ_x + Eα(volume mean T - Tref)| < 5% of |σ_x|",
+            "max|volume mean σ_x + Eα(analytic mean T - Tref)| < 5% of |σ_x|",
             "Pa",
         )
     )
