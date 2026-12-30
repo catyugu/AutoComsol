@@ -57,8 +57,8 @@ ERROR_BANNER = "/*****Error********/"
 # option (-XX:ParallelGCThreads=auto); the launcher hangs before writing a batch
 # log, which would surface as a misleading "export missing" failure.
 COMSOL_NP = os.environ.get("COMSOL_NP") or str(min(8, os.cpu_count() or 1))
-if not COMSOL_NP.isdigit():
-    sys.exit(f"ERROR: COMSOL_NP must be a core count, got {COMSOL_NP!r}")
+if not (COMSOL_NP.isascii() and COMSOL_NP.isdigit() and int(COMSOL_NP) > 0):
+    sys.exit(f"ERROR: COMSOL_NP must be a positive core count, got {COMSOL_NP!r}")
 
 
 def find_tool(name, env_var):
@@ -382,7 +382,6 @@ def probes():
         [
             str(run_dir / "thermal.csv"),
             str(run_dir / "thermal.png"),
-            str(run_dir / "axisymmetric.csv"),
         ],
         build_dir=BUILD_PROBES,
     )

@@ -70,19 +70,6 @@ public class EmwSlabSweepFrequency {
         air.set("input", new String[] {"geom1_blk_slab_dom"});
         System.out.println("AIR_DOMAINS " + Arrays.toString(air.entities()));
 
-        // The mesh Size feature needs geometry + entity ids; a named selection is silently ignored
-        // and applies the size to the whole model.
-        SelectionFeature slabBox = model.component(comp).selection().create("slab_box", "Box");
-        slabBox.set("entitydim", "3");
-        slabBox.set("zmin", "-t_slab/2-1e-6[m]");
-        slabBox.set("zmax", "t_slab/2+1e-6[m]");
-        slabBox.set("xmin", "-period");
-        slabBox.set("xmax", "period");
-        slabBox.set("ymin", "-period");
-        slabBox.set("ymax", "period");
-        slabBox.set("condition", "inside");
-        System.out.println("SLAB_BOX_DOMAINS " + Arrays.toString(slabBox.entities()));
-
         setIndexMaterial(model, comp, "mat_air", "Air", "air", "n_air");
         setIndexMaterial(model, comp, "mat_slab", "Slab", "geom1_blk_slab_dom", "n_slab");
 
@@ -109,7 +96,8 @@ public class EmwSlabSweepFrequency {
         size1.set("hcurve", 0.6);
         size1.set("hgrad", 1.5);
         MeshFeature size2 = ftet.create("size2", "Size");
-        size2.selection().geom("geom1", 3).set(slabBox.entities());
+        // The local Size binds to the slab domain published by blk_slab.
+        size2.selection().named("geom1_blk_slab_dom");
         size2.set("custom", "on");
         size2.set("hmax", "mh_slab");
         mesh.run();

@@ -20,20 +20,17 @@ import os
 def _looks_like_header(line):
     """判断一行是否为表头。
 
-    表头特征: 去掉前导 % 后首字段为坐标名 x/y/z/r/t（大小写不敏感），或行内含 '@ t='。
-    轴对称 2D 导出把坐标命名为 r,z，平面 2D 导出用 x,y，3D 用 x,y,z。
+    表头特征: 去掉前导 % 后首字段为坐标名 x/y/z/t（大小写不敏感），或行内含 '@ t='。
     """
     first = line[0].strip().lstrip("%").strip().lower()
     return first in (
         "x",
         "y",
         "z",
-        "r",
         "t",
         "x (m)",
         "y (m)",
         "z (m)",
-        "r (m)",
     ) or any("@ t=" in cell for cell in line)
 
 

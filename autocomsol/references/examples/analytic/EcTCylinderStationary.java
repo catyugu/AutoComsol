@@ -1,4 +1,5 @@
 import com.comsol.model.Model;
+import com.comsol.model.ModelNode;
 import com.comsol.model.SelectionFeature;
 import com.comsol.model.util.ModelUtil;
 import java.util.Arrays;
@@ -40,38 +41,38 @@ public class EcTCylinderStationary {
         model.param().set("Cp2", "880[J/(kg*K)]", "shell heat capacity");
         model.param().set("Q1", "sigma1*(V0/L)^2", "core Joule heating");
 
-        model.component().create(comp, true);
-        model.component(comp).geom().create("geom1", 3);
-        model.component(comp).geom("geom1").create("cyl_out", "Cylinder");
-        model.component(comp).geom("geom1").feature("cyl_out").set("r", "r2");
-        model.component(comp).geom("geom1").feature("cyl_out").set("h", "L");
-        model.component(comp).geom("geom1").feature("cyl_out").set("pos", new String[] {"0", "0", "-L/2"});
-        model.component(comp).geom("geom1").create("cyl_rm", "Cylinder");
-        model.component(comp).geom("geom1").feature("cyl_rm").set("r", "r1");
-        model.component(comp).geom("geom1").feature("cyl_rm").set("h", "L");
-        model.component(comp).geom("geom1").feature("cyl_rm").set("pos", new String[] {"0", "0", "-L/2"});
-        model.component(comp).geom("geom1").create("diff1", "Difference");
-        model.component(comp).geom("geom1").feature("diff1").selection("input").set(new String[] {"cyl_out"});
-        model.component(comp).geom("geom1").feature("diff1").selection("input2").set(new String[] {"cyl_rm"});
-        model.component(comp).geom("geom1").create("cyl_core", "Cylinder");
-        model.component(comp).geom("geom1").feature("cyl_core").set("r", "r1");
-        model.component(comp).geom("geom1").feature("cyl_core").set("h", "L");
-        model.component(comp).geom("geom1").feature("cyl_core").set("pos", new String[] {"0", "0", "-L/2"});
+        var component = model.component().create(comp, true);
+        var geom = component.geom().create("geom1", 3);
+        var outer = geom.create("cyl_out", "Cylinder");
+        outer.set("r", "r2");
+        outer.set("h", "L");
+        outer.set("pos", new String[] {"0", "0", "-L/2"});
+        var inner = geom.create("cyl_rm", "Cylinder");
+        inner.set("r", "r1");
+        inner.set("h", "L");
+        inner.set("pos", new String[] {"0", "0", "-L/2"});
+        var shell = geom.create("diff1", "Difference");
+        shell.selection("input").set(new String[] {"cyl_out"});
+        shell.selection("input2").set(new String[] {"cyl_rm"});
+        var core = geom.create("cyl_core", "Cylinder");
+        core.set("r", "r1");
+        core.set("h", "L");
+        core.set("pos", new String[] {"0", "0", "-L/2"});
 
         // Publish each feature's own domain, so the materials follow the geometry intent.
-        model.component(comp).geom("geom1").feature("diff1").set("selresult", "on");
-        model.component(comp).geom("geom1").feature("cyl_core").set("selresult", "on");
-        model.component(comp).geom("geom1").run();
+        shell.set("selresult", "on");
+        core.set("selresult", "on");
+        geom.run();
 
-        SelectionFeature top = faceAtZ(model, comp, "top", "L/2");
-        SelectionFeature bottom = faceAtZ(model, comp, "bottom", "-L/2");
+        var top = faceAtZ(component, "top", "L/2");
+        var bottom = faceAtZ(component, "bottom", "-L/2");
         // A cylindrical shell selection also captures caps whose rim lies on the wall radius, so the
         // end faces have to be subtracted to leave the wall alone.
-        wallAtR(model, comp, "wall_raw", "r2");
-        SelectionFeature caps = model.component(comp).selection().create("caps", "Union");
+        wallAtR(component, "wall_raw", "r2");
+        var caps = component.selection().create("caps", "Union");
         caps.set("entitydim", "2");
         caps.set("input", new String[] {"top", "bottom"});
-        SelectionFeature wall = model.component(comp).selection().create("wall", "Difference");
+        var wall = component.selection().create("wall", "Difference");
         wall.set("entitydim", "2");
         wall.set("add", new String[] {"wall_raw"});
         wall.set("subtract", new String[] {"caps"});
@@ -79,82 +80,70 @@ public class EcTCylinderStationary {
         System.out.println("BOTTOM " + Arrays.toString(bottom.entities()));
         System.out.println("WALL " + Arrays.toString(wall.entities()));
 
-        model.component(comp).material().create("mat_core", "Common");
-        model.component(comp).material("mat_core").selection().named("geom1_cyl_core_dom");
-        model.component(comp)
-                .material("mat_core")
-                .propertyGroup("def")
-                .set("electricconductivity", new String[][] {{"sigma1"}});
-        model.component(comp).material("mat_core").propertyGroup("def").set("relpermittivity", new String[][] {{"1"}});
-        model.component(comp)
-                .material("mat_core")
-                .propertyGroup("def")
-                .set("thermalconductivity", new String[][] {{"k1"}});
-        model.component(comp).material("mat_core").propertyGroup("def").set("density", new String[][] {{"rho1"}});
-        model.component(comp).material("mat_core").propertyGroup("def").set("heatcapacity", new String[][] {{"Cp1"}});
+        var coreMat = component.material().create("mat_core", "Common");
+        coreMat.selection().named("geom1_cyl_core_dom");
+        var coreDef = coreMat.propertyGroup("def");
+        coreDef.set("electricconductivity", new String[][] {{"sigma1"}});
+        coreDef.set("relpermittivity", new String[][] {{"1"}});
+        coreDef.set("thermalconductivity", new String[][] {{"k1"}});
+        coreDef.set("density", new String[][] {{"rho1"}});
+        coreDef.set("heatcapacity", new String[][] {{"Cp1"}});
 
-        model.component(comp).material().create("mat_shell", "Common");
-        model.component(comp).material("mat_shell").selection().named("geom1_diff1_dom");
-        model.component(comp)
-                .material("mat_shell")
-                .propertyGroup("def")
-                .set("electricconductivity", new String[][] {{"sigma2"}});
-        model.component(comp).material("mat_shell").propertyGroup("def").set("relpermittivity", new String[][] {{"1"}});
-        model.component(comp)
-                .material("mat_shell")
-                .propertyGroup("def")
-                .set("thermalconductivity", new String[][] {{"k2"}});
-        model.component(comp).material("mat_shell").propertyGroup("def").set("density", new String[][] {{"rho2"}});
-        model.component(comp).material("mat_shell").propertyGroup("def").set("heatcapacity", new String[][] {{"Cp2"}});
-        System.out.println(
-                "CORE_DOMAINS " + Arrays.toString(model.component(comp).material("mat_core").selection().entities()));
-        System.out.println(
-                "SHELL_DOMAINS " + Arrays.toString(model.component(comp).material("mat_shell").selection().entities()));
+        var shellMat = component.material().create("mat_shell", "Common");
+        shellMat.selection().named("geom1_diff1_dom");
+        var shellDef = shellMat.propertyGroup("def");
+        shellDef.set("electricconductivity", new String[][] {{"sigma2"}});
+        shellDef.set("relpermittivity", new String[][] {{"1"}});
+        shellDef.set("thermalconductivity", new String[][] {{"k2"}});
+        shellDef.set("density", new String[][] {{"rho2"}});
+        shellDef.set("heatcapacity", new String[][] {{"Cp2"}});
+        System.out.println("CORE_DOMAINS " + Arrays.toString(coreMat.selection().entities()));
+        System.out.println("SHELL_DOMAINS " + Arrays.toString(shellMat.selection().entities()));
 
-        model.component(comp).physics().create("ec", "ConductiveMedia", "geom1");
-        model.component(comp).physics().create("ht", "HeatTransfer", "geom1");
+        var ec = component.physics().create("ec", "ConductiveMedia", "geom1");
+        var ht = component.physics().create("ht", "HeatTransfer", "geom1");
 
-        model.component(comp).physics("ec").create("term1", "Terminal", 2);
-        model.component(comp).physics("ec").feature("term1").selection().named("top");
-        model.component(comp).physics("ec").feature("term1").set("TerminalType", "Voltage");
-        model.component(comp).physics("ec").feature("term1").set("V0", "V0");
-        model.component(comp).physics("ec").create("gnd1", "Ground", 2);
-        model.component(comp).physics("ec").feature("gnd1").selection().named("bottom");
+        var term = ec.create("term1", "Terminal", 2);
+        term.selection().named("top");
+        term.set("TerminalType", "Voltage");
+        term.set("V0", "V0");
+        var ground = ec.create("gnd1", "Ground", 2);
+        ground.selection().named("bottom");
 
         for (String[] pair : new String[][] {{"hf_wall", "wall"}, {"hf_top", "top"}, {"hf_bottom", "bottom"}}) {
-            model.component(comp).physics("ht").create(pair[0], "HeatFluxBoundary", 2);
-            model.component(comp).physics("ht").feature(pair[0]).selection().named(pair[1]);
-            model.component(comp).physics("ht").feature(pair[0]).set("HeatFluxType", "ConvectiveHeatFlux");
-            model.component(comp).physics("ht").feature(pair[0]).set("Text", "Tinf");
-            model.component(comp).physics("ht").feature(pair[0]).set("h", "h_conv");
+            var flux = ht.create(pair[0], "HeatFluxBoundary", 2);
+            flux.selection().named(pair[1]);
+            flux.set("HeatFluxType", "ConvectiveHeatFlux");
+            flux.set("Text", "Tinf");
+            flux.set("h", "h_conv");
         }
 
-        model.component(comp).multiphysics().create("emh1", "ElectromagneticHeating");
-        model.component(comp).multiphysics("emh1").set("EMHeat_physics", "ec");
-        model.component(comp).multiphysics("emh1").set("Heat_physics", "ht");
+        var heating = component.multiphysics().create("emh1", "ElectromagneticHeating");
+        heating.set("EMHeat_physics", "ec");
+        heating.set("Heat_physics", "ht");
 
-        model.component(comp).mesh().create("mesh1");
-        model.component(comp).mesh("mesh1").autoMeshSize(2);
-        model.component(comp).mesh("mesh1").run();
+        var mesh = component.mesh().create("mesh1");
+        mesh.autoMeshSize(2);
+        mesh.run();
 
-        model.study().create("std1");
-        model.study("std1").create("stat", "Stationary");
-        model.study("std1").run();
+        var study = model.study().create("std1");
+        study.create("stat", "Stationary");
+        study.run();
 
         String csvOut = args.length > 1 ? args[1] : "EcTCylinderStationary.csv";
-        model.result().export().create("data1", "Data");
-        model.result().export("data1").set("data", "dset1");
-        model.result().export("data1").set("filename", csvOut);
-        model.result().export("data1").set("expr", new String[] {"V", "T", "ec.normJ"});
-        model.result().export("data1").run();
+        var exportData = model.result().export().create("data1", "Data");
+        exportData.set("data", "dset1");
+        exportData.set("filename", csvOut);
+        exportData.set("expr", new String[] {"V", "T", "ec.normJ"});
+        exportData.run();
 
         model.save(args.length > 0 ? args[0] : "EcTCylinderStationary.mph");
         System.out.println("EC_T_CYLINDER_OK");
     }
 
     /** Selects the planar face at z by a thin box with full containment. */
-    private static SelectionFeature faceAtZ(Model model, String comp, String tag, String z) {
-        SelectionFeature sel = model.component(comp).selection().create(tag, "Box");
+    private static SelectionFeature faceAtZ(ModelNode component, String tag, String z) {
+        SelectionFeature sel = component.selection().create(tag, "Box");
         sel.set("entitydim", "2");
         sel.set("zmin", "(" + z + ")-1e-6[m]");
         sel.set("zmax", "(" + z + ")+1e-6[m]");
@@ -167,8 +156,8 @@ public class EcTCylinderStationary {
     }
 
     /** Selects the cylindrical wall at radius r by a thin cylindrical shell. */
-    private static SelectionFeature wallAtR(Model model, String comp, String tag, String r) {
-        SelectionFeature sel = model.component(comp).selection().create(tag, "Cylinder");
+    private static SelectionFeature wallAtR(ModelNode component, String tag, String r) {
+        SelectionFeature sel = component.selection().create(tag, "Cylinder");
         sel.set("entitydim", "2");
         sel.set("pos", new String[] {"0", "0", "-L/2"});
         sel.set("axis", new String[] {"0", "0", "1"});
