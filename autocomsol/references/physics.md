@@ -5,13 +5,16 @@ tag is the node that carries the material properties and the primary field.
 
 ## Interface registry
 
-| Interface string       | Domain feature tag (op class)                 | Material property keys                                            | Primary variable |
-| ---------------------- | --------------------------------------------- | ----------------------------------------------------------------- | ---------------- |
-| `ConductiveMedia`      | `cucn1` (`CurrentConservation`)               | `electricconductivity`, `relpermittivity`                         | `V`              |
-| `Electrostatics`       | `ccn1` (`ChargeConservation`)                 | `epsilonr`                                                        | `V`              |
-| `HeatTransfer`         | `solid1` (`SolidHeatTransferModel`)           | `thermalconductivity`, `density`, `heatcapacity`                  | `T`              |
-| `SolidMechanics`       | `lemm1` (`LinearElasticMaterial`)             | `E`, `nu` on `lemm1` (`E_mat`/`nu_mat` = `userdef` or `from_mat`) | `u`, `v`, `w`    |
-| `ElectromagneticWaves` | `wee1` (`WaveEquationElectric`, auto-created) | material model `RefractiveIndex`, property `n`                    | `electricfield`  |
+| Interface string       | Case prefix | Domain feature tag (op class)                 | Material property keys                                            | Primary variable |
+| ---------------------- | ----------- | --------------------------------------------- | ----------------------------------------------------------------- | ---------------- |
+| `ConductiveMedia`      | `Ec`        | `cucn1` (`CurrentConservation`)               | `electricconductivity`, `relpermittivity`                         | `V`              |
+| `Electrostatics`       | `Es`        | `ccn1` (`ChargeConservation`)                 | `epsilonr`                                                        | `V`              |
+| `HeatTransfer`         | `Ht`        | `solid1` (`SolidHeatTransferModel`)           | `thermalconductivity`, `density`, `heatcapacity`                  | `T`              |
+| `SolidMechanics`       | `Sm`        | `lemm1` (`LinearElasticMaterial`)             | `E`, `nu` on `lemm1` (`E_mat`/`nu_mat` = `userdef` or `from_mat`) | `u`, `v`, `w`    |
+| `ElectromagneticWaves` | `Emw`       | `wee1` (`WaveEquationElectric`, auto-created) | material model `RefractiveIndex`, property `n`                    | `electricfield`  |
+
+A reference case name begins with the case prefixes of the interfaces it uses,
+concatenated (`EcHtSm` for current, heat transfer and solid mechanics).
 
 ```java
 model.component("comp1").physics().create("ec", "ConductiveMedia", "geom1");

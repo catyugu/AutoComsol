@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-ec_tsm_busbar_stationary.py — 实验 EcTSmBusbar: 铜母线+钛螺栓 稳态电→热→结构耦合 验证
+ec_ht_sm_busbar_stationary.py — 案例 EcHtSmBusbarStationary: 铜母线+钛螺栓 稳态电→热→结构耦合 验证
 
-案例: EcTSmBusbarStationary (autocomsol/references/examples/physical/EcTSmBusbarStationary.java)。
+案例: EcHtSmBusbarStationary (autocomsol/references/examples/physical/EcHtSmBusbarStationary.java)。
 物理: ConductiveMedia(ec) + HeatTransfer(ht) + SolidMechanics(solid)
       + ElectromagneticHeating (焦耳热→热) + ThermalExpansion (热→力)。
 几何: L形铜母线 (xz工作平面截面+圆角, 拉伸 wbb) + 3个圆柱贯穿钛螺栓
@@ -26,7 +26,7 @@ CSV 列: x,y,z,V (V),T (K),ec.normJ (A/m^2),ec.Qrh (W/m^3),
 reactions.csv: rf_n = intop(solid.RFx), sx_n = intop(solid.sx) on the fixed bolt ends。
 
 用法:
-    python ec_tsm_busbar_stationary.py <csv-path> <json-out> <md-out>
+    python ec_ht_sm_busbar_stationary.py <csv-path> <json-out> <md-out>
 """
 
 import os
@@ -37,9 +37,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import check, emit_report, load_csv
 
-CASE_KEY = "EcTSmBusbarStationary"
+CASE_KEY = "EcHtSmBusbarStationary"
 
-# ---- 物理参数 (与 EcTSmBusbarStationary.java 一致) ----
+# ---- 物理参数 (与 EcHtSmBusbarStationary.java 一致) ----
 L = 0.09
 RAD = 0.006
 TBB = 0.005

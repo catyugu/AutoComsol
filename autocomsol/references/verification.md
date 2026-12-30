@@ -96,7 +96,7 @@ boundary layers by name in the script.
   excluded before the comparison, not tolerated afterwards.
 - The excluded band is chosen from where the premise holds; widening it until
   the check passes is a threshold relaxation in disguise.
-- On `SmPlateHoleStationary` the clean zone is `x` from 0.08 to 0.45, and the
+- On `SmPerforatedPlateStationary` the clean zone is `x` from 0.08 to 0.45, and the
   hole-rim samples are restricted to the mid-quarter of the plate thickness
   (`|z - t/2| < t/4`). The hole wall meets the free top and bottom surfaces at a
   corner; the nodal stress there is not the through-thickness stress

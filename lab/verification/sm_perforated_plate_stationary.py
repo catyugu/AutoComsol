@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-sm_plate_hole_stationary.py — 案例 SmPlateHoleStationary 验证（Kirsch 应力集中）
+sm_perforated_plate_stationary.py — 案例 SmPerforatedPlateStationary 验证（Kirsch 应力集中）
 
-案例: SmPlateHoleStationary (autocomsol/references/examples/analytic/SmPlateHoleStationary.java)。
+案例: SmPerforatedPlateStationary (autocomsol/references/examples/analytic/SmPerforatedPlateStationary.java)。
 物理: SolidMechanics 稳态, 3D 四分之一张力板 (W=0.5, t=0.02, 孔 a=0.05, a/W=0.1)。
       x=0/y=0 对称面 Roller, x=W 单轴拉伸 σ∞=1e6 Pa (沿 +x), 孔面局部加密网格。
 
@@ -27,7 +27,7 @@ CSV 列: x,y,z,solid.sx,solid.sy,solid.sxy,solid.mises (7 列)。
   - sym_xy0:    y=0 对称面 (排除孔缘锐角奇异带 x<0.08 与加载边 x>0.45) σxy/σ∞ ∈ [-0.05, 0.05]
 
 用法:
-    python sm_plate_hole_stationary.py <csv-path> <json-out> <md-out>
+    python sm_perforated_plate_stationary.py <csv-path> <json-out> <md-out>
 """
 
 import os
@@ -38,7 +38,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import check, emit_report, load_csv
 
-CASE_KEY = "SmPlateHoleStationary"
+CASE_KEY = "SmPerforatedPlateStationary"
 
 SIGMA = 1e6  # Pa
 A = 0.05  # m 孔半径

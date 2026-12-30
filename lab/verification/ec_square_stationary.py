@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ec_square_stationary.py — 实验 E1: 2D 方板导电稳态 验证
+ec_square_stationary.py — 案例 EcSquareStationary: 2D 方板导电稳态 验证
 
 解析解: V=0.5-x（线性），E=1 V/m，J=σE=5.998e7 A/m²（σ=5.998e7 S/m 均匀）。
 列约定: x,y,V,ec.normJ。

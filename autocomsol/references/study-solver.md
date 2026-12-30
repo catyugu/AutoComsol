@@ -50,7 +50,7 @@ model.study("std1").run();
   (`range(1000,1000,2000[s])`).
 - Segments must not overlap. Start each segment one step after the previous
   one's last value.
-- `EcTSmCubeTransient` uses a single 0..500 s segment; the analytic transient
+- `EcHtSmCubeTransient` uses a single 0..500 s segment; the analytic transient
   profile is checked on the stored times.
 - The generated `Time` node reports `maxstepbdf=0.1` and `initialstepbdf=0.001`.
   That is a BDF step cap, not a structural time scale; check
@@ -159,7 +159,7 @@ model.study("std1").run();
 - Read each `SegregatedStep`'s `segvar` and `linsolver` before inferring the
   failing group from the physics name in the warning.
 
-Provenance: `EcSquareStationary`, `TRingTransient`,
-`SmCantileverEigenfrequency`, `EmwSlabSweepFrequency`, `SmPlateHoleStationary`,
-`TmSlabNonlinear`, `EcTSmBusbarStationary`, `EcTSmCubeTransient`, the v2027
+Provenance: `EcSquareStationary`, `HtAnnulusTransient`,
+`SmCantileverEigenfrequency`, `EmwDielectricSlabFrequencyDomain`, `SmPerforatedPlateStationary`,
+`HtSlabNonlinearStationary`, `EcHtSmBusbarStationary`, `EcHtSmCubeTransient`, the v2027
 solver-tree probes and COMSOL v2027.

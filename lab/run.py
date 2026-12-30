@@ -34,7 +34,7 @@ import sys
 import time
 from pathlib import Path
 
-from cases import CASES
+from cases import CASES, verification_script
 
 LAB = Path(__file__).resolve().parent
 ROOT = LAB.parent
@@ -232,14 +232,14 @@ def lab_python():
     sys.exit(f"ERROR: {venv_python} missing; run 'uv sync' in {LAB}")
 
 
-def verify_case(key, case, csv_path, run_dir):
+def verify_case(key, csv_path, run_dir):
     """Run the case verification script; returns (rc, health dict or None)."""
     json_out = run_dir / "health.json"
     md_out = run_dir / "health.md"
     proc = subprocess.run(
         [
             lab_python(),
-            str(VERIFICATION / case.script),
+            str(VERIFICATION / verification_script(key)),
             str(csv_path),
             str(json_out),
             str(md_out),
@@ -290,7 +290,7 @@ def run_case(key):
         print(f"[sweep] {key}: FAIL ({row['reason']})")
         return row
 
-    ver_rc, health = verify_case(key, case, csv_path, run_dir)
+    ver_rc, health = verify_case(key, csv_path, run_dir)
     checks = (health or {}).get("checks", [])
     failed = [c["name"] for c in checks if not c.get("ok")]
     ok = ver_rc == 0 and (health or {}).get("overall_status") == "PASS"

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-ec_t_cylinder_stationary.py — 实验 ET2: 3D 同轴双材料电热耦合稳态 验证
+ec_ht_coaxial_cylinder_stationary.py — 案例 EcHtCoaxialCylinderStationary: 3D 同轴双材料电热耦合稳态 验证
 
-案例: EcTCylinderStationary (autocomsol/references/examples/analytic/EcTCylinderStationary.java)。
+案例: EcHtCoaxialCylinderStationary (autocomsol/references/examples/analytic/EcHtCoaxialCylinderStationary.java)。
 物理: ConductiveMedia(ec) + HeatTransfer(ht) + ElectromagneticHeating 耦合。
 几何: 3D 同轴圆柱（内芯 r1=0.15 + 外壳 r1<r<r2=0.3, L=2, 中心原点, 2 个域）。
 电:   顶面 V0=0.6V, 底面 Ground; 电流只流经内芯(外壳 σ≈0 绝缘)。
@@ -29,7 +29,7 @@ CSV 列: x,y,z,V (V),T (K)。稳态 5 列。
   - z_symmetry:     z 对称点温度一致 (顶/底对流对称)
 
 用法:
-    python ec_t_cylinder_stationary.py <csv-path> <json-out> <md-out>
+    python ec_ht_coaxial_cylinder_stationary.py <csv-path> <json-out> <md-out>
 """
 
 import math
@@ -41,9 +41,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import check, emit_report, load_csv
 
-CASE_KEY = "EcTCylinderStationary"
+CASE_KEY = "EcHtCoaxialCylinderStationary"
 
-# ---- 物理参数 (与 EcTCylinderStationary.java 一致) ----
+# ---- 物理参数 (与 EcHtCoaxialCylinderStationary.java 一致) ----
 R1 = 0.15
 R2 = 0.30
 L = 2.0

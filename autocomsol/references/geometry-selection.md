@@ -43,8 +43,8 @@ surface is possible.
 - Combine adjacency with face samples or domain-level geometric measures to
   classify materials and contacts.
 
-`EcTCylinderStationary` shows core/shell identification;
-`EcTSmBusbarStationary` shows exterior-face and bolt-end identification.
+`EcHtCoaxialCylinderStationary` shows core/shell identification;
+`EcHtSmBusbarStationary` shows exterior-face and bolt-end identification.
 
 ## GeomInfo limits
 

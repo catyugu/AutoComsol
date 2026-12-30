@@ -47,12 +47,12 @@ primary variable `V`, material key `epsilonr`.
 
 ## Validated electric variables
 
-| Variable   | Meaning                       | Validated on                                  |
-| ---------- | ----------------------------- | --------------------------------------------- |
-| `V`        | electric potential            | `EcSquareStationary`, `EcTCylinderStationary` |
-| `ec.normJ` | current density magnitude     | `EcSquareStationary`                          |
-| `ec.Qrh`   | resistive (Joule) heat source | `EcTSmBusbarStationary`                       |
-| `es.normE` | electric field magnitude      | tag map only, no bundled case                 |
+| Variable   | Meaning                       | Validated on                                          |
+| ---------- | ----------------------------- | ----------------------------------------------------- |
+| `V`        | electric potential            | `EcSquareStationary`, `EcHtCoaxialCylinderStationary` |
+| `ec.normJ` | current density magnitude     | `EcSquareStationary`                                  |
+| `ec.Qrh`   | resistive (Joule) heat source | `EcHtSmBusbarStationary`                              |
+| `es.normE` | electric field magnitude      | tag map only, no bundled case                         |
 
 ## Defaults that matter
 
@@ -60,6 +60,6 @@ primary variable `V`, material key `epsilonr`.
 | ----------------------- | ---------------- | -------------------------------------- |
 | `Terminal.TerminalType` | `Current`        | write `Voltage` for a voltage terminal |
 
-Provenance: `EcSquareStationary`, `EcTCylinderStationary`,
-`EcTSmCubeTransient`, `EcTSmBusbarStationary`, the default-read probes and the
+Provenance: `EcSquareStationary`, `EcHtCoaxialCylinderStationary`,
+`EcHtSmCubeTransient`, `EcHtSmBusbarStationary`, the default-read probes and the
 `ModelApiHelper` registry on COMSOL v2027.

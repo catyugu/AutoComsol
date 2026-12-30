@@ -14,8 +14,8 @@ model.component(comp).mesh("mesh1").run();
 - `mesh().create(tag)` meshes the component geometry in that component's
   dimension; the sequence has no dimension parameter.
 - `autoMeshSize(n)` applies one element-size level to the whole sequence. The
-  validated levels are 2 (`EcSquareStationary`), 3 (`TmSlabNonlinear`) and 4
-  (`EcTSmCubeTransient`).
+  validated levels are 2 (`EcSquareStationary`), 3 (`HtSlabNonlinearStationary`) and 4
+  (`EcHtSmCubeTransient`).
 - `run()` must be called before the study step; the mesh is not built implicitly
   by `study().run()`.
 - A sequence with no size control runs on the default element size.
@@ -50,7 +50,7 @@ mesh.run();
 - `mesh("mesh1").getNumElem()` returns the element count straight after `run()`,
   before any study, and matches the "Number of elements" line of the batch log.
 - A local size decides what the answer is worth, and it is cheap where it
-  happens. On `SmPlateHoleStationary`, refining the hole wall from 2.5 mm to
+  happens. On `SmPerforatedPlateStationary`, refining the hole wall from 2.5 mm to
   1.25 mm changed the mid-thickness Kt from 2.88 to 2.86. The gradient is at the
   wall, so that is where the budget belongs.
 - Element order is part of the mesh budget. For a smooth field, quadratic
@@ -160,9 +160,9 @@ System.out.println(Arrays.toString(sp.getAllowedPropertyValues("order_displaceme
   the solution is regular at that scale. A stress peak at a hole rim is not
   smooth: the singularity limits the observed order, and a pointwise peak also
   depends on where the field is sampled.
-- On `SmPlateHoleStationary` the quadratic 8 mm mesh reads Kt 3.15; the same mesh
+- On `SmPerforatedPlateStationary` the quadratic 8 mm mesh reads Kt 3.15; the same mesh
   at first order reads 1.68.
 
 Provenance: `ProbeSuite` (`mesh.named_size`, `physics.shape_order`),
-`SmPlateHoleStationary`, `SmCantileverEigenfrequency`, `EmwSlabSweepFrequency`
+`SmPerforatedPlateStationary`, `SmCantileverEigenfrequency`, `EmwDielectricSlabFrequencyDomain`
 and COMSOL v2027.

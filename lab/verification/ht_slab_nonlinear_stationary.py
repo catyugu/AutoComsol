@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-tm_slab_nonlinear.py — 实验 TmSlab: 3D 平板非线性导热稳态（k(T), 变量变换解析解）验证
+ht_slab_nonlinear_stationary.py — 案例 HtSlabNonlinearStationary: 3D 平板非线性导热稳态（k(T), 变量变换解析解）验证
 
-案例: TmSlabNonlinear (autocomsol/references/examples/analytic/TmSlabNonlinear.java)。
+案例: HtSlabNonlinearStationary (autocomsol/references/examples/analytic/HtSlabNonlinearStationary.java)。
 物理: HeatTransfer(ht) 纯固体传热, 稳态 Stationary。
 几何: 3D 立方体 (Block L=0.2m, 中心原点, 单域)。
 材料: 非线性热导率 k(T)=k0·(1+beta·(T-Tref)), k0=50, beta=0.004[1/K], Tref=293K。
@@ -25,7 +25,7 @@ CSV 列: x,y,z,T (K)。稳态 4 列 (无表头)。
   - T_monotonic:       左半均值 > 右半均值 (T 沿 x 单调递减)
 
 用法:
-    python tm_slab_nonlinear.py <csv-path> <json-out> <md-out>
+    python ht_slab_nonlinear_stationary.py <csv-path> <json-out> <md-out>
 """
 
 import math
@@ -37,9 +37,9 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import check, emit_report, load_csv
 
-CASE_KEY = "TmSlabNonlinear"
+CASE_KEY = "HtSlabNonlinearStationary"
 
-# ---- 物理参数 (与 TmSlabNonlinear.java 一致) ----
+# ---- 物理参数 (与 HtSlabNonlinearStationary.java 一致) ----
 L = 0.2
 T1 = 600.0
 T2 = 300.0

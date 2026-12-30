@@ -20,7 +20,7 @@ import java.util.Arrays;
  * the end faces and the outer wall are native box/cylinder selections; no entity number is
  * classified in Java.
  */
-public class EcTCylinderStationary {
+public class EcHtCoaxialCylinderStationary {
     public static void main(String[] args) throws Exception {
         Model model = ModelUtil.create("Model");
         String comp = "comp1";
@@ -130,14 +130,14 @@ public class EcTCylinderStationary {
         study.create("stat", "Stationary");
         study.run();
 
-        String csvOut = args.length > 1 ? args[1] : "EcTCylinderStationary.csv";
+        String csvOut = args.length > 1 ? args[1] : "EcHtCoaxialCylinderStationary.csv";
         var exportData = model.result().export().create("data1", "Data");
         exportData.set("data", "dset1");
         exportData.set("filename", csvOut);
         exportData.set("expr", new String[] {"V", "T", "ec.normJ"});
         exportData.run();
 
-        model.save(args.length > 0 ? args[0] : "EcTCylinderStationary.mph");
+        model.save(args.length > 0 ? args[0] : "EcHtCoaxialCylinderStationary.mph");
         System.out.println("EC_T_CYLINDER_OK");
     }
 

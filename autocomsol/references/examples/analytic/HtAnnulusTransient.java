@@ -19,7 +19,7 @@ import java.util.Arrays;
  *
  * <p>Arguments: args[0] = MPH path, args[1] = CSV path. Requires the Heat Transfer module.
  */
-public class TRingTransient {
+public class HtAnnulusTransient {
     public static void main(String[] args) throws Exception {
         Model model = ModelUtil.create("Model");
         String comp = "comp1";
@@ -94,14 +94,14 @@ public class TRingTransient {
         model.study("std1").feature("time").set("tlist", "range(0,100[s],500[s]) range(1500,1500,tmax)");
         model.study("std1").run();
 
-        String csvOut = args.length > 1 ? args[1] : "TRingTransient.csv";
+        String csvOut = args.length > 1 ? args[1] : "HtAnnulusTransient.csv";
         model.result().export().create("data1", "Data");
         model.result().export("data1").set("data", "dset1");
         model.result().export("data1").set("filename", csvOut);
         model.result().export("data1").set("expr", new String[] {"T"});
         model.result().export("data1").run();
 
-        String outPath = args.length > 0 ? args[0] : "TRingTransient.mph";
+        String outPath = args.length > 0 ? args[0] : "HtAnnulusTransient.mph";
         model.save(outPath);
 
         System.out.println("T2_OK");

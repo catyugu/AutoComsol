@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-emw_slab_sweep_frequency.py — 实验 EmwSlabSweep: 介质平板 emw 扫频 (2-3 GHz) 验证
+emw_dielectric_slab_frequency_domain.py — 案例 EmwDielectricSlabFrequencyDomain: 介质平板 emw 频域 (2-3 GHz) 验证
 
-案例: EmwSlabSweepFrequency (autocomsol/references/examples/analytic/EmwSlabSweepFrequency.java)。
+案例: EmwDielectricSlabFrequencyDomain (autocomsol/references/examples/analytic/EmwDielectricSlabFrequencyDomain.java)。
 物理: 电磁波, 频域 (emw), TE 平面波垂直入射到无损介质平板 (n_slab=2, t_slab=6mm),
       周期单元 + Periodic 端口 + Floquet 周期 + IdenticalMesh。
 研究: 频域扫描 range(2,0.1,3) GHz (11 频点)。
@@ -18,7 +18,7 @@ CSV 格式 (1D Global 图导出): 列名行 "% Frequency (GHz),S11, S21",
   数据行 "x, value" 按表达式主序 (先全部 S11 频点, 再全部 S21 频点)。
 
 用法:
-    python emw_slab_sweep_frequency.py <csv-path> <json-out> <md-out>
+    python emw_dielectric_slab_frequency_domain.py <csv-path> <json-out> <md-out>
 """
 
 import cmath
@@ -29,9 +29,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import check, emit_report
 
-CASE_KEY = "EmwSlabSweepFrequency"
+CASE_KEY = "EmwDielectricSlabFrequencyDomain"
 
-# ---- 物理参数 (与 EmwSlabSweepFrequency.java 一致) ----
+# ---- 物理参数 (与 EmwDielectricSlabFrequencyDomain.java 一致) ----
 N_AIR = 1.0
 N_SLAB = 2.0
 T_SLAB = 0.006  # m

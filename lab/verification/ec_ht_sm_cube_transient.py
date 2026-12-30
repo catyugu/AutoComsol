@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-ec_tsm_cube_transient.py — 实验 EcTSmCubeTransient: 3D 立方体瞬态电→热→力耦合 验证
+ec_ht_sm_cube_transient.py — 案例 EcHtSmCubeTransient: 3D 立方体瞬态电→热→力耦合 验证
 
-案例: EcTSmCubeTransient (autocomsol/references/examples/analytic/EcTSmCubeTransient.java)。
+案例: EcHtSmCubeTransient (autocomsol/references/examples/analytic/EcHtSmCubeTransient.java)。
 物理: ConductiveMedia(ec) + HeatTransfer(ht) + SolidMechanics(solid)
       + ElectromagneticHeating (焦耳热→热) + ThermalExpansion 耦合 (热→力)。
 几何: 3D 立方体 L=0.2m (x,y,z∈[-0.1,0.1]), 单材料。
@@ -34,7 +34,7 @@ CSV 列 (瞬态): % x,y,z,V (V) @ t=...,T (K) @ t=...,solid.sx (N/m^2) @ t=...,.
     端部固定 u_x(±a)=0 由该解析解隐含验证 (解依赖此边界条件)。
 
 用法:
-    python ec_tsm_cube_transient.py <csv-path> <json-out> <md-out>
+    python ec_ht_sm_cube_transient.py <csv-path> <json-out> <md-out>
 """
 
 import csv
@@ -49,9 +49,9 @@ from scipy.optimize import brentq
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import check, emit_report, load_csv
 
-CASE_KEY = "EcTSmCubeTransient"
+CASE_KEY = "EcHtSmCubeTransient"
 
-# ---- 物理参数 (与 EcTSmCubeTransient.java 一致) ----
+# ---- 物理参数 (与 EcHtSmCubeTransient.java 一致) ----
 L = 0.2
 A = L / 2  # 0.1
 V0 = 0.02
@@ -302,7 +302,7 @@ def main():
 
     # ---- 全局量: 用 COMSOL 原生体平均 (Average 耦合 + EvalGlobal) ----
     # 节点算术平均不是体平均: 非均匀网格上二者一阶不同。averages.csv 由
-    # EcTSmCubeTransient.java 写入, 每行一个时间步, 列为原生体平均。
+    # EcHtSmCubeTransient.java 写入, 每行一个时间步, 列为原生体平均。
     avg_path = os.path.join(os.path.dirname(os.path.abspath(csv_path)), "averages.csv")
     averages, avg_problems = load_native_averages(avg_path)
     checks.append(

@@ -22,7 +22,7 @@ model.component("comp1").multiphysics("emh1").set("Heat_physics", "ht");
 - The binding keys take interface tags (`"ec"`, `"ht"`, `"solid"`), not interface
   types, so two interfaces of the same type stay distinguishable.
 - A model stacks one node per hand-off on the same container:
-  `EcTSmCubeTransient` holds `emh1` and `te1` side by side.
+  `EcHtSmCubeTransient` holds `emh1` and `te1` side by side.
 - There is no study-side counterpart; the study solves the assembled system.
 
 ## ElectromagneticHeating
@@ -92,7 +92,7 @@ model.component("comp1").multiphysics("te1").set("Solid_physics", "solid");
 
 - Every reference case follows this order: all interfaces, then `emh1` (electric
   to thermal), then `te1` (thermal to structural).
-- Physics features may be written after the node: `EcTSmBusbarStationary` sets
+- Physics features may be written after the node: `EcHtSmBusbarStationary` sets
   `lemm1` properties and `Fixed` after `emh1` exists. Only the interface itself
   must come first.
 - Ordering is not adjacency: bind the node to the interface you want by tag, and
@@ -101,5 +101,5 @@ model.component("comp1").multiphysics("te1").set("Solid_physics", "solid");
   the silent cases (missing selection, wrong tag) with a numerical check on the
   coupled field, not with the exit code.
 
-Provenance: `EcTCylinderStationary`, `EcTSmCubeTransient`,
-`EcTSmBusbarStationary` and COMSOL v2027.
+Provenance: `EcHtCoaxialCylinderStationary`, `EcHtSmCubeTransient`,
+`EcHtSmBusbarStationary` and COMSOL v2027.

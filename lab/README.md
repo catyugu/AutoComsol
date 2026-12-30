@@ -9,7 +9,7 @@
 ```text
 lab/
 ├── run.py             # 编译 / 回归 / 探针入口
-├── cases.py           # 案例注册表（键 = Java 类名，单一事实源）
+├── cases.py           # 案例注册表（键 = Java 类名，单一事实源；验证脚本名由键派生）
 ├── verification/      # 每个案例一个验证脚本 + common.py
 ├── probes/            # API 契约探针（见下）
 ├── pyproject.toml     # numpy + scipy + ruff；用 uv 管理
@@ -25,7 +25,7 @@ uv sync --directory lab
 uv run python lab/run.py probes
 uv run python lab/run.py sweep
 uv run python lab/run.py sweep --all
-uv run python lab/run.py sweep --keys EcSquareStationary,TRingTransient
+uv run python lab/run.py sweep --keys EcSquareStationary,HtAnnulusTransient
 ```
 
 - 首次需要 `uv sync --directory lab` 创建 `lab/.venv`。
@@ -34,6 +34,8 @@ uv run python lab/run.py sweep --keys EcSquareStationary,TRingTransient
 - `runs/aggregate-summary.md` 是回归结果；每个案例自己的 `health.json/health.md`
   在 `runs/<Class>/` 下。每次运行前该案例的目录会被清空：通过状态只由本次运行的
   batch 退出码、日志错误横幅、声明的产物和验证脚本共同决定，不会复用上一次的产物。
+- `cases.py` 的键同时决定 Java 源文件、编译类、运行目录 `runs/<Class>/` 和报告名；
+  `verification/<snake_case>.py` 由键按 PascalCase→snake_case 派生，不单独登记。
 - `lab/cases.py` 里标 `heavy=True` 的案例默认跳过，汇总里会列出跳过的键；`--all`
   才跑全量。
 - PASS 判据在所有入口只有一套，见 `autocomsol/references/execution.md` 的 batch

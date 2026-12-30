@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-t_ring_transient.py — 实验 T2: 2D 圆环瞬态传热(对流 BC) 验证
+ht_annulus_transient.py — 案例 HtAnnulusTransient: 2D 圆环瞬态传热(对流 BC) 验证
 
-案例: TRingTransient (autocomsol/references/examples/analytic/TRingTransient.java), HeatTransfer 瞬态。
+案例: HtAnnulusTransient (autocomsol/references/examples/analytic/HtAnnulusTransient.java), HeatTransfer 瞬态。
 几何: 2D 圆环 r_in=0.2, r_out=0.5; 内壁 Dirichlet T=473K, 外壁对流
       h=100 W/m²K, T∞=293K; 初温 293K; 瞬态 0..3000s。
 
@@ -21,7 +21,7 @@ CSV 列结构 (COMSOL 瞬态 Data 导出):
   每节点一行, 每列一个时间步的 T。
 
 用法:
-    python t_ring_transient.py <csv-path> <json-out> <md-out>
+    python ht_annulus_transient.py <csv-path> <json-out> <md-out>
 """
 
 import math
@@ -36,12 +36,12 @@ from scipy.special import j0, j1, y0, y1
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import check, emit_report, load_csv
 
-CASE_KEY = "TRingTransient"
+CASE_KEY = "HtAnnulusTransient"
 
 # Java `std1` 的 tlist 展开结果 (tmax = 3000 s), 时间步必须与它完全一致。
 STUDY_TIMES = (0.0, 100.0, 200.0, 300.0, 400.0, 500.0, 1500.0, 3000.0)
 
-# ---- 物理参数 (与 TRingTransient.java 一致) ----
+# ---- 物理参数 (与 HtAnnulusTransient.java 一致) ----
 R_IN = 0.2
 R_OUT = 0.5
 T1 = 473.0

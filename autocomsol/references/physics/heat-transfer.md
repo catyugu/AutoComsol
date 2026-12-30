@@ -62,9 +62,9 @@ model.component("comp1").physics("ht").feature("hf_conv").set("h", "h_conv");
 
 ## Validated thermal variables
 
-| Variable | Meaning     | Validated on                                  |
-| -------- | ----------- | --------------------------------------------- |
-| `T`      | temperature | `EcTSmCubeTransient`, `EcTCylinderStationary` |
+| Variable | Meaning     | Validated on                                           |
+| -------- | ----------- | ------------------------------------------------------ |
+| `T`      | temperature | `EcHtSmCubeTransient`, `EcHtCoaxialCylinderStationary` |
 
-Provenance: `EcTSmCubeTransient`, `TRingTransient`, `EcTCylinderStationary`,
-`TmSlabNonlinear`, the default-read probes and COMSOL v2027.
+Provenance: `EcHtSmCubeTransient`, `HtAnnulusTransient`, `EcHtCoaxialCylinderStationary`,
+`HtSlabNonlinearStationary`, the default-read probes and COMSOL v2027.

@@ -20,7 +20,7 @@ import java.util.Locale;
  * written per time step from an EvalGlobal node: the volume average is what the clamped-bar stress
  * follows, and an arithmetic mean over exported nodes would not be a volume average.
  */
-public class EcTSmCubeTransient {
+public class EcHtSmCubeTransient {
     public static void main(String[] args) throws Exception {
         Model model = ModelUtil.create("Model");
         String comp = "comp1";
@@ -122,17 +122,17 @@ public class EcTSmCubeTransient {
         model.study("std1").feature("time").set("tlist", "range(0,100[s],500[s])");
         model.study("std1").run();
 
-        String csvOut = args.length > 1 ? args[1] : "EcTSmCubeTransient.csv";
+        String csvOut = args.length > 1 ? args[1] : "EcHtSmCubeTransient.csv";
         model.result().export().create("data1", "Data");
         model.result().export("data1").set("data", "dset1");
         model.result().export("data1").set("filename", csvOut);
         model.result().export("data1").set("expr", new String[] {"V", "T", "solid.sx", "solid.sy", "solid.sz"});
         model.result().export("data1").run();
 
-        String avgOut = args.length > 2 ? args[2] : "EcTSmCubeTransient.averages.csv";
+        String avgOut = args.length > 2 ? args[2] : "EcHtSmCubeTransient.averages.csv";
         writeAverages(model, avgOut);
 
-        model.save(args.length > 0 ? args[0] : "EcTSmCubeTransient.mph");
+        model.save(args.length > 0 ? args[0] : "EcHtSmCubeTransient.mph");
         System.out.println("EC_T_SM_CUBE_OK");
     }
 

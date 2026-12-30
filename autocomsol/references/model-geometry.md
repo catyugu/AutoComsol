@@ -220,7 +220,7 @@ model.component(comp).physics("solid").create("rms1", "RigidMotionSuppression", 
 | 3D        | 2 (face)         | 3 (volume)     |
 
 - The same feature type takes a different dimension per model:
-  `HeatFluxBoundary` is 1 in `TRingTransient` and 2 in `EcTSmCubeTransient`.
+  `HeatFluxBoundary` is 1 in `HtAnnulusTransient` and 2 in `EcHtSmCubeTransient`.
 - The numbering is entity kind, not a global count: edge = 1, face = 2,
   volume = 3, vertex = 0.
 - `Fixed` and `Roller` are boundary features while `RigidMotionSuppression` is a

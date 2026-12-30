@@ -128,7 +128,7 @@ model.component(comp).material("mat_Cu").selection().named("cu_domains");
   selection over a hand-written entity number; the material then follows the
   feature that created the domain (`selections.md`).
 - Domain numbering after a `Difference` is not intuitive: in the two-domain
-  `EcTCylinderStationary` model the shell is domain 1 and the core is domain 2.
+  `EcHtCoaxialCylinderStationary` model the shell is domain 1 and the core is domain 2.
 - When entity numbers are unavoidable, identify a domain by a measured property
   rather than by order: rank the domains by a sampled radius and assign inner
   and outer from that.
@@ -165,7 +165,7 @@ model.component(comp).material("mat1").propertyGroup("def")
   slab and `T` follows in closed form. The constant-conductivity profile is not
   the reference.
 
-Provenance: `EcSquareStationary`, `EcTCylinderStationary`, `TRingTransient`,
-`EcTSmCubeTransient`, `EcTSmBusbarStationary`, `SmPlateHoleStationary`,
-`SmCantileverEigenfrequency`, `EmwSlabSweepFrequency`, `TmSlabNonlinear`, the
+Provenance: `EcSquareStationary`, `EcHtCoaxialCylinderStationary`, `HtAnnulusTransient`,
+`EcHtSmCubeTransient`, `EcHtSmBusbarStationary`, `SmPerforatedPlateStationary`,
+`SmCantileverEigenfrequency`, `EmwDielectricSlabFrequencyDomain`, `HtSlabNonlinearStationary`, the
 default-read probes and COMSOL v2027.

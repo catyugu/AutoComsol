@@ -31,7 +31,18 @@ AutoComsol 不是仿真软件，也不是 COMSOL 的二次封装，而是一个�
 ## 案例纪律
 
 - 保留条件：独特 API 模式或独特验证方法。仅物理场景不同、API 覆盖与既有案例重合的不入库。
-- 命名 `<物理场缩略名><模型概述><Study类型>`；缩略名 Es/Ec/T/Sm/EcT/TSm/EcTSm/Emw。
+- 命名 `<Physics><Problem>[<Qualifier>]<Study>`：Physics 是参与建模的 COMSOL 物理接口
+  缩写按大写驼峰连续拼接，已注册接口的前缀见 `autocomsol/references/physics.md` 的
+  Case prefix 列（计划中的 Laminar Flow 为 `Lf`、Pressure Acoustics 为 `Pa`）。
+  Problem 是几何对象或经典物理问题（`CoaxialCylinder`、`DielectricSlab`、`Annulus`、
+  `Slab`），Qualifier 是有区分价值的特征（`Nonlinear`）。Study 是规范词表且始终在最后：
+  `Stationary`、`Transient`、`FrequencyDomain`、`Eigenfrequency`、`Eigenvalue`、
+  `LinearBuckling`；`Sweep` 是参数或频率扫描配置，不进名称。
+- 物理接口名、COMSOL 模型标签（`ec`/`ht`/`solid`）、Java API 接口键
+  （`ConductiveMedia`/`HeatTransfer`/`SolidMechanics`）和主要求解变量
+  （`V`/`T`/`u, v, w`）沿用 COMSOL 约定，不为仓库内部命名统一而改动。
+- 案例标识只有 Java 类名一个事实源；验证脚本名由类名按 PascalCase→snake_case 派生，
+  运行目录、报告名同样由类名派生。
 - 分层：`analytic/` 有解析解验证；`physical/` 只有流程可运行与物理合理性。
   API 演示型知识用探针承载，不新增案例层。
 

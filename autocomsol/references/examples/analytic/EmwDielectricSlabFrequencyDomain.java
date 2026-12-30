@@ -17,7 +17,7 @@ import java.util.Arrays;
  * the same side selections, which keeps the mesh pairing and the Floquet pairing from drifting
  * apart.
  */
-public class EmwSlabSweepFrequency {
+public class EmwDielectricSlabFrequencyDomain {
     public static void main(String[] args) throws Exception {
         Model model = ModelUtil.create("Model");
         String comp = "comp1";
@@ -116,13 +116,13 @@ public class EmwSlabSweepFrequency {
         model.result("pg1").feature("glob1").set("xdataunit", "GHz");
         model.result("pg1").run();
 
-        String csv = args.length > 1 ? args[1] : "EmwSlabSweepFrequency.csv";
+        String csv = args.length > 1 ? args[1] : "EmwDielectricSlabFrequencyDomain.csv";
         model.result().export().create("data1", "Plot");
         model.result().export("data1").set("plotgroup", "pg1");
         model.result().export("data1").set("filename", csv);
         model.result().export("data1").run();
 
-        model.save(args.length > 0 ? args[0] : "EmwSlabSweepFrequency.mph");
+        model.save(args.length > 0 ? args[0] : "EmwDielectricSlabFrequencyDomain.mph");
         System.out.println("EMW_SLAB_SWEEP_OK");
     }
 

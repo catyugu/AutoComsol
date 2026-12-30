@@ -46,7 +46,7 @@ default is `intersects`.
 - A curved wall needs no radius test: span the quadrant it occupies with
   `condition="inside"`. The wall is entirely inside that box, while every other
   face of the solid runs past it, so exactly one face is selected and the
-  selection survives edits upstream of the hole (`SmPlateHoleStationary`).
+  selection survives edits upstream of the hole (`SmPerforatedPlateStationary`).
 - A `Cylinder` shell (`rin` set) selects the wall and any cap whose rim lies on
   the wall radius. On a coaxial two-material cylinder the wall selection returned
   four wall patches plus the two annular end faces; subtract a union of the
@@ -152,6 +152,6 @@ kernel orders differently), fall back to `GeomInfo` sampling as described in
 `geometry-selection.md`, then convert the result to an explicit selection with a
 name. Do not leave probing in the physics setup.
 
-Provenance: `SmPlateHoleStationary`, `EcTCylinderStationary`,
-`EmwSlabSweepFrequency`, `TRingTransient`, `EcTSmBusbarStationary`, the
+Provenance: `SmPerforatedPlateStationary`, `EcHtCoaxialCylinderStationary`,
+`EmwDielectricSlabFrequencyDomain`, `HtAnnulusTransient`, `EcHtSmBusbarStationary`, the
 `ProbeSuite` selection/geometry probes and COMSOL v2027.

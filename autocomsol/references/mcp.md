@@ -160,6 +160,6 @@ System.out.println(java.util.Arrays.toString(model.component().tags()));
 Verified on COMSOL v2027 (Windows): the tool list, Java shell context,
 state persistence, compile and runtime failure behavior, model tags, save/load,
 Data and Image exports, a recreated `EcSquareStationary` and
-`EcTCylinderStationary` matching their batch values, a concurrent stop followed
+`EcHtCoaxialCylinderStationary` matching their batch values, a concurrent stop followed
 by `continueRun()`, a concurrent cancel, and the
 `Server_is_in_use_by_another_client` connection failure.

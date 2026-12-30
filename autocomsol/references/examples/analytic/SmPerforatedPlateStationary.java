@@ -22,7 +22,7 @@ import java.util.Arrays;
  * concentration, so the verification reads only the mid-quarter of the plate thickness.
  * The case keeps COMSOL's quadratic default elements.
  */
-public class SmPlateHoleStationary {
+public class SmPerforatedPlateStationary {
     public static void main(String[] args) throws Exception {
         Model model = ModelUtil.create("Model");
         String comp = "comp1";
@@ -109,11 +109,11 @@ public class SmPlateHoleStationary {
 
         model.result().export().create("data1", "Data");
         model.result().export("data1").set("data", "dset1");
-        String csvOut = args.length > 1 ? args[1] : "SmPlateHoleStationary.csv";
+        String csvOut = args.length > 1 ? args[1] : "SmPerforatedPlateStationary.csv";
         model.result().export("data1").set("filename", csvOut);
         model.result().export("data1").set("expr", new String[] {"solid.sx", "solid.sy", "solid.sxy", "solid.mises"});
         model.result().export("data1").run();
-        String outPath = args.length > 0 ? args[0] : "SmPlateHoleStationary.mph";
+        String outPath = args.length > 0 ? args[0] : "SmPerforatedPlateStationary.mph";
         model.save(outPath);
         System.out.println("SMPLATEHOLE_OK");
     }

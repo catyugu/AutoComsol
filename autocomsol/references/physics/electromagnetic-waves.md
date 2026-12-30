@@ -56,5 +56,5 @@ model.component("comp1").physics("emw").feature("pc1").set("Floquet_source", "Fr
 | --------------- | ---------------- | ------------------------------------------- |
 | `Port.PortType` | `UserDefined`    | write the mode or periodic type when needed |
 
-Provenance: `EmwSlabSweepFrequency`, the port/property default reads and COMSOL
+Provenance: `EmwDielectricSlabFrequencyDomain`, the port/property default reads and COMSOL
 2027.0.0.305.

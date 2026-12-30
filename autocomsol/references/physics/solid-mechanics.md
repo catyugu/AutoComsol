@@ -64,7 +64,7 @@ model.component("comp1").physics("solid")
   `IncludeInertia`, the transient solver resolves elastic waves whose time scale
   is much shorter than the thermal one, so the adaptive BDF takes very small
   steps. The structural time scale, not the thermal time alone, decides the cost.
-- On `EcTSmCubeTransient` the default `IncludeInertia` produced tiny adaptive
+- On `EcHtSmCubeTransient` the default `IncludeInertia` produced tiny adaptive
   steps and a PARDISO iterative-refinement error near 54 s. Setting `Quasistatic`
   fixed the run at the same mesh and solver sequence.
 - Replacing a generated direct solver node is not the repair: a fresh `Direct`
@@ -73,15 +73,15 @@ model.component("comp1").physics("solid")
 
 ## Variables and reaction forces
 
-| Variable                              | Meaning                                  | Validated on                                     |
-| ------------------------------------- | ---------------------------------------- | ------------------------------------------------ |
-| `u`, `v`, `w`                         | displacement components, no prefix       | `SmCantileverEigenfrequency`                     |
-| `solid.mises`, `solid.disp`           | von Mises stress, displacement magnitude | `SmPlateHoleStationary`, `EcTSmBusbarStationary` |
-| `solid.sx`, `solid.sy`, `solid.sz`    | stress components, 3D                    | `EcTSmCubeTransient`, `SmPlateHoleStationary`    |
-| `solid.RFx`, `solid.RFy`, `solid.RFz` | reaction-force components                | `EcTSmBusbarStationary` (eliminated on `Fixed`)  |
+| Variable                              | Meaning                                  | Validated on                                            |
+| ------------------------------------- | ---------------------------------------- | ------------------------------------------------------- |
+| `u`, `v`, `w`                         | displacement components, no prefix       | `SmCantileverEigenfrequency`                            |
+| `solid.mises`, `solid.disp`           | von Mises stress, displacement magnitude | `SmPerforatedPlateStationary`, `EcHtSmBusbarStationary` |
+| `solid.sx`, `solid.sy`, `solid.sz`    | stress components, 3D                    | `EcHtSmCubeTransient`, `SmPerforatedPlateStationary`    |
+| `solid.RFx`, `solid.RFy`, `solid.RFz` | reaction-force components                | `EcHtSmBusbarStationary` (eliminated on `Fixed`)        |
 
 - On a `Fixed` face, the constraint can be enforced by elimination, so
-  `intop(solid.RFx)` read zero in `EcTSmBusbarStationary`, while `intop(solid.sx)`
+  `intop(solid.RFx)` read zero in `EcHtSmBusbarStationary`, while `intop(solid.sx)`
   over the same face gave the reaction. Use the stress integral when the reaction
   variable is eliminated.
 
@@ -91,6 +91,6 @@ model.component("comp1").physics("solid")
 | -------------------------------------------- | ---------------- | ------------------------------------------------------- |
 | `SolidMechanics.StructuralTransientBehavior` | `IncludeInertia` | write `Quasistatic` for a slow thermal or electric load |
 
-Provenance: `SmPlateHoleStationary`, `SmCantileverEigenfrequency`,
-`EcTSmCubeTransient`, `EcTSmBusbarStationary`, the transient-behavior probes and
+Provenance: `SmPerforatedPlateStationary`, `SmCantileverEigenfrequency`,
+`EcHtSmCubeTransient`, `EcHtSmBusbarStationary`, the transient-behavior probes and
 COMSOL v2027.

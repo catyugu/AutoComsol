@@ -21,7 +21,7 @@ import java.util.Locale;
  * the bolt ends are planar box selections, and the convective set is the adjacent exterior boundary
  * set minus those bolt ends.
  */
-public class EcTSmBusbarStationary {
+public class EcHtSmBusbarStationary {
     public static void main(String[] args) throws Exception {
         Model model = ModelUtil.create("Model");
         String comp = "comp1";
@@ -217,7 +217,7 @@ public class EcTSmBusbarStationary {
         model.study("std1").create("stat", "Stationary");
         model.study("std1").run();
 
-        String csvOut = args.length > 1 ? args[1] : "EcTSmBusbarStationary.csv";
+        String csvOut = args.length > 1 ? args[1] : "EcHtSmBusbarStationary.csv";
         model.result().export().create("data1", "Data");
         model.result().export("data1").set("data", "dset1");
         model.result().export("data1").set("filename", csvOut);
@@ -233,7 +233,7 @@ public class EcTSmBusbarStationary {
                         "solid.sz"});
         model.result().export("data1").run();
 
-        String reactionOut = args.length > 2 ? args[2] : "EcTSmBusbarStationary.reactions.csv";
+        String reactionOut = args.length > 2 ? args[2] : "EcHtSmBusbarStationary.reactions.csv";
         model.result().numerical().create("gev_rf", "EvalGlobal");
         model.result().numerical("gev_rf").set("data", "dset1");
         model.result().numerical("gev_rf").set("expr", new String[] {"intop_fix(solid.RFx)", "intop_fix(solid.sx)"});
@@ -245,7 +245,7 @@ public class EcTSmBusbarStationary {
         }
         System.out.println("REACTION rf=" + reaction[0][0] + " sx=" + reaction[1][0]);
 
-        model.save(args.length > 0 ? args[0] : "EcTSmBusbarStationary.mph");
+        model.save(args.length > 0 ? args[0] : "EcHtSmBusbarStationary.mph");
         System.out.println("BUS_BAR_OK");
     }
 
