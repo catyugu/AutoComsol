@@ -68,12 +68,9 @@ public class TRingTransient {
         // capacity bind to rho_val/Cp_val: rho and Cp are physics variables, and a parameter carrying
         // one of those names resolves to zero.
         model.component(comp).material().create("mat1", "Common");
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("thermalconductivity", new String[][] {{"k"}});
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("density", new String[][] {{"rho_val"}});
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("heatcapacity", new String[][] {{"Cp_val"}});
+        model.component(comp).material("mat1").propertyGroup("def").set("thermalconductivity", new String[][] {{"k"}});
+        model.component(comp).material("mat1").propertyGroup("def").set("density", new String[][] {{"rho_val"}});
+        model.component(comp).material("mat1").propertyGroup("def").set("heatcapacity", new String[][] {{"Cp_val"}});
 
         model.component(comp).physics().create("ht", "HeatTransfer", "geom1");
         model.component(comp).physics("ht").feature("init1").set("T", "Tinf");
@@ -94,8 +91,7 @@ public class TRingTransient {
 
         model.study().create("std1");
         model.study("std1").create("time", "Transient");
-        model.study("std1").feature("time").set("tlist",
-                "range(0,100[s],500[s]) range(1500,1500,tmax)");
+        model.study("std1").feature("time").set("tlist", "range(0,100[s],500[s]) range(1500,1500,tmax)");
         model.study("std1").run();
 
         String csvOut = args.length > 1 ? args[1] : "TRingTransient.csv";

@@ -20,7 +20,7 @@ mat.propertyGroup("def").set("heatcapacity", new String[][] {{"Cp_val"}});
 - Property values are expressions, so a parameter (`"k"`) and a literal with unit (`"10[W/(m*K)]"`) are both legal, and a parameterized value keeps the saved model re-parameterizable in COMSOL Desktop.
 - A material with no `selection()` call covers the whole component; every single-material case relies on this and never selects a domain.
 
-Evidence: `examples/analytic/EcSquareStationary.java`, `ProbeSuite` (literal value in the heat probe); COMSOL 6.2.
+Evidence: `examples/analytic/EcSquareStationary.java`, `ProbeSuite` (literal value in the heat probe); COMSOL 2027.0.0.305.
 
 ## Validated def keys and their value forms
 
@@ -34,7 +34,7 @@ mat.propertyGroup("def").set("thermalconductivity", new String[][] {{"k"}});
 mat.propertyGroup("def").set("density", new String[][] {{"rho_val"}});
 mat.propertyGroup("def").set("heatcapacity", new String[][] {{"Cp_val"}});
 mat.propertyGroup("def").set("thermalexpansioncoefficient",
-        new String[] {"alpha", "0", "0", "0", "alpha", "0", "0", "0", "alpha"});
+ new String[] {"alpha", "0", "0", "0", "alpha", "0", "0", "0", "alpha"});
 ```
 
 | Key                           | Physical meaning         | Validated value form                             |
@@ -52,7 +52,7 @@ mat.propertyGroup("def").set("thermalexpansioncoefficient",
 - An electro-thermal model consumes both conductivity keys of the same material: `ElectromagneticHeating` turns `electricconductivity` into the `ec.Qrh` source, and the heat equation reads `thermalconductivity`.
 - The density and heat-capacity parameters must not be named `rho`/`Cp`, because those are physics variables and a colliding parameter resolves to 0; the cases use `rho_val`/`Cp_val` (see `model-geometry.md`).
 
-Evidence: `examples/analytic/EcTSmCubeTransient.java` (all six keys), `examples/analytic/EcTCylinderStationary.java`, `examples/analytic/TRingTransient.java` (the `rho_val`/`Cp_val` naming), COMSOL 6.2.
+Evidence: `examples/analytic/EcTSmCubeTransient.java` (all six keys), `examples/analytic/EcTCylinderStationary.java`, `examples/analytic/TRingTransient.java` (the `rho_val`/`Cp_val` naming), COMSOL 2027.0.0.305.
 
 ## The Enu material model and lemm1 from_mat
 
@@ -70,11 +70,11 @@ model.component(comp).physics("solid").feature("lemm1").set("nu_mat", "from_mat"
 
 - `materialModel().create(modelTag, modelType)` adds a property group named after the model tag, so the values are written to `propertyGroup("Enu")`, and `def` and `Enu` coexist on the same material: one material then serves a coupled electro-thermal-structural model.
 - `E_mat="from_mat"` and `nu_mat="from_mat"` make `lemm1` read E and nu from whichever material covers its domains, which is what makes a per-domain material assignment work.
-- The alternative is `E_mat="userdef"` / `nu_mat="userdef"` with `set("E", ...)` and `set("nu", ...)` directly on `lemm1`; then the material carries no elastic data, which the single-material cases use.
+- The alternative is `E_mat="userdef"` / `nu_mat="userdef"` with `set("E",...)` and `set("nu",...)` directly on `lemm1`; then the material carries no elastic data, which the single-material cases use.
 - The two sources can be split inside one model: `SmCantileverEigenfrequency` takes `density` from the material (the eigenfrequency needs it) and E and nu from `lemm1` with `userdef`.
 - The same material-model pattern carries other physics: `materialModel().create("RefractiveIndex", "RefractiveIndex")` plus `propertyGroup("RefractiveIndex").set("n", flat String[] of 9)`.
 
-Evidence: `examples/physical/EcTSmBusbarStationary.java` (`Enu` plus `from_mat`), `examples/analytic/SmPlateHoleStationary.java` (`userdef` on `lemm1`), `examples/analytic/EmwSlabSweepFrequency.java` (`RefractiveIndex` model), COMSOL 6.2.
+Evidence: `examples/physical/EcTSmBusbarStationary.java` (`Enu` plus `from_mat`), `examples/analytic/SmPlateHoleStationary.java` (`userdef` on `lemm1`), `examples/analytic/EmwSlabSweepFrequency.java` (`RefractiveIndex` model), COMSOL 2027.0.0.305.
 
 ## Multi-material assignment
 
@@ -97,7 +97,7 @@ model.component(comp).material("matB").propertyGroup("def").set("thermalconducti
 - Print each material's resolved set with `material(...).selection().entities()` and check the count and domain IDs before solving.
 - The union of the material selections must cover every domain exactly once; with entity numbers, compare the union against `geom("geom1").getNDomains()` rather than trusting that no domain was skipped or claimed twice.
 
-Evidence: `examples/analytic/EcTCylinderStationary.java`, `examples/physical/EcTSmBusbarStationary.java`; COMSOL 6.2.
+Evidence: `examples/analytic/EcTCylinderStationary.java`, `examples/physical/EcTSmBusbarStationary.java`; COMSOL 2027.0.0.305.
 
 ## Nonlinear property expressions
 
@@ -109,12 +109,11 @@ model.param().set("beta", "0.004[1/K]", "temperature coefficient");
 model.param().set("Tref", "293[K]", "reference temperature");
 
 model.component(comp).material().create("mat1", "Common");
-model.component(comp).material("mat1").propertyGroup("def")
-        .set("thermalconductivity", "k0*(1+beta*(T-Tref))");
+model.component(comp).material("mat1").propertyGroup("def").set("thermalconductivity", "k0*(1+beta*(T-Tref))");
 ```
 
 - The value is one expression string, not a `String[][]`; the dependent variable `T` is legal inside it and COMSOL re-evaluates the property during the nonlinear iteration.
 - No extra study or solver setting was needed: a plain `Stationary` step on the default sequence converged with the temperature-dependent conductivity.
 - Validate against a reference that handles the nonlinearity. For `k(T) = k0(1 + beta(T - Tref))` the steady equation is linearized by the transform `phi = T + beta*T^2/2 - beta*Tref*T`, so `phi` is linear across the slab and `T` follows in closed form; the constant-conductivity profile is not the reference.
 
-Evidence: `examples/analytic/TmSlabNonlinear.java` (k(T) slab with the variable-transform solution), COMSOL 6.2.
+Evidence: `examples/analytic/TmSlabNonlinear.java` (k(T) slab with the variable-transform solution), COMSOL 2027.0.0.305.

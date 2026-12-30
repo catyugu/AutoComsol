@@ -29,7 +29,7 @@ model.study("std2").run();
 - The tag is free and only has to be unique inside its study; the reference cases use `stat`, `time`, `eig`, `freq`.
 - Study creation comes after geometry, materials, physics and mesh in every case; nothing in the study creates or rebuilds those.
 
-Evidence: EcSquareStationary, TRingTransient, SmCantileverEigenfrequency, EmwSlabSweepFrequency, COMSOL 6.2.
+Evidence: EcSquareStationary, TRingTransient, SmCantileverEigenfrequency, EmwSlabSweepFrequency, COMSOL 2027.0.0.305.
 
 ## Stationary step
 
@@ -47,7 +47,7 @@ model.study("std1").run();
 - `run()` assembles, solves and stores the solution dataset that later plot groups and exports bind as `dset1` (results.md).
 - The nonlinear material case runs on the same step with no extra configuration: a temperature-dependent conductivity is solved by the step as created (`TmSlabNonlinear`).
 
-Evidence: EcSquareStationary, TmSlabNonlinear (nonlinear material on a plain Stationary step), EcTSmBusbarStationary (three physics on one step), COMSOL 6.2.
+Evidence: EcSquareStationary, TmSlabNonlinear (nonlinear material on a plain Stationary step), EcTSmBusbarStationary (three physics on one step), COMSOL 2027.0.0.305.
 
 ## Study type by case
 
@@ -62,26 +62,24 @@ The study type follows the physics question, not the module.
 
 - Structurally identical models differ only in the step: the electro-thermal cylinder is `Stationary`, the electro-thermal-structural cube is `Transient`.
 
-Evidence: the registered cases in the reference examples, COMSOL 6.2.
+Evidence: the registered cases in the reference examples, COMSOL 2027.0.0.305.
 
 ## Time list (`tlist`)
 
-The transient step writes its output times as one multi-segment `range` string.
+The transient step writes its output times as one or more `range` segments.
 
 ```java
 model.study("std1").create("time", "Transient");
-model.study("std1").feature("time").set("tlist",
-        "range(0,100[s],500[s]) range(1000,1000,2000[s]) range(4000,2000,6000[s])");
-model.study("std1").createAutoSequences("time");
+model.study("std1").feature("time").set("tlist", "range(0,100[s],500[s])");
 model.study("std1").run();
 ```
 
 - Segments are concatenated with spaces; each `range(start, step, end)` may carry units, and the unit may be written once per segment (`range(1000,1000,2000[s])`).
-- Segments must not overlap. A time contained in two segments is solved and stored twice: `EvalGlobal` returns a duplicate column and a `Data` export repeats the whole expression block, so the same instant appears as two column groups. Start each segment one step after the previous one's last value.
-- The step grows from 100 s at the start to 2000 s at the end, which keeps the output small where the field changes slowly.
-- The time list is the first lever when a transient solve times out (see the solver limits below), together with the mesh.
+- Segments must not overlap. Start each segment one step after the previous one's last value.
+- `EcTSmCubeTransient` uses a single 0..500 s segment; the analytic transient profile is checked on the stored times.
+- The generated `Time` node reports `maxstepbdf=0.1` and `initialstepbdf=0.001`; the 0..500 s heavy log takes 50 s steps after the initial ramp. That is a BDF step cap, not a structural time scale; check `StructuralTransientBehavior` first for a structural transient (physics.md).
 
-Evidence: EcTSmCubeTransient (three segments, 10 stored steps), TRingTransient (two segments), the duplicated column block seen on the earlier five-segment cube list, COMSOL 6.2, 2026-12-04.
+Evidence: EcTSmCubeTransient (single segment, 6 stored steps) and TRingTransient (two segments) on COMSOL 2027.0.0.305.
 
 ## Frequency list (`plist`, `punit`)
 
@@ -99,7 +97,7 @@ model.study("std1").run();
 - `punit` is the unit of the list (`GHz` here) and must match what the reader of the exported CSV expects.
 - Every frequency produces its own solution in the dataset, so a `Data` export of that dataset covers all of them (results.md).
 
-Evidence: EmwSlabSweepFrequency (2-3 GHz, 0.1 GHz step, Fabry-Perot comparison at every frequency), COMSOL 6.2.
+Evidence: `EmwSlabSweepFrequency` (2-3 GHz, 0.1 GHz step, Fabry-Perot comparison at every frequency), `TRingTransient` (two segments); COMSOL 2027.0.0.305.
 
 ## Eigenfrequency count (`neigsactive`, `neigs`)
 
@@ -116,7 +114,7 @@ model.study("std1").run();
 - Write both keys: the reference case writes the pair to fix the mode count at four.
 - Read the mode frequencies through a `PlotGroup1D` + `Global` plot of `freq`, not from the solver log (results.md).
 
-Evidence: SmCantileverEigenfrequency (four modes, degenerate first bending pair), COMSOL 6.2.
+Evidence: SmCantileverEigenfrequency (four modes, degenerate first bending pair), COMSOL 2027.0.0.305.
 
 ## Solver sequences: `createAutoSequences`
 
@@ -125,16 +123,48 @@ Evidence: SmCantileverEigenfrequency (four modes, degenerate first bending pair)
 ```java
 model.study().create("std1");
 model.study("std1").create("stat", "Stationary");
-model.study("std1").createAutoSequences("stat");   // returns; no sol1 appears
-model.study("std1").run();                         // solves anyway
+model.study("std1").createAutoSequences("sol"); // creates sol1
+model.study("std1").run(); // solves; reuses the sequence
 ```
 
-- `createAutoSequences("stat")` is a silent no-op: the call returns without adding any solver sequence, no `sol1` node appears, and nothing is reported.
-- `createAutoSequences("all")` does materialize `sol1`.
-- Because `study.run()` is sufficient, the reference cases that call `createAutoSequences("stat")` or `("time")` before `run()` solve correctly either way; never depend on a `sol1` tag being present.
-- A hand-built solver sequence is only needed when a solver setting cannot be expressed on the study step.
+- The accepted type token is not the English name: `"sol"` (solver sequence) and
+  `"all"` (solver and job sequences) materialize `sol1`; `"SolverSequence"` and
+  `"stat"` are silent no-ops, and nothing is reported. `"jobs"` is the other
+  token for job sequences.
+- After `createAutoSequences("sol")`, read the tag from `model.sol().tags()`;
+  `getSolverSequences("sol")` returned an empty list in the same state.
+- `study.run()` is sufficient for a normal model. Generate a sequence only when
+  a solver setting cannot be expressed on the study step; then modify the
+  sequence and finish with `study.runNoGen()` so the generated sequence is
+  used instead of being regenerated.
+- The solver tree is hierarchical and its tags are generated. Find a node by
+  `getType()` (`"Time"`, `"Segregated"`, `"SegregatedStep"`, `"Iterative"`,
+  `"Direct"`) and read a segregated step's variable group with
+  `getStringArray("segvar")` and its linear solver with `getString("linsolver")`.
+  A `SegregatedStep` can be repointed with
+  `step.set("linsolver", directNodeTag)`.
 
-Evidence: solver-tree probe over the `createAutoSequences` argument variants, plus the reference cases that all solve through `study.run()`; COMSOL 6.2.
+Evidence: v2027 solver-tree probes: `createAutoSequences("sol")` creates `sol1`
+while `"SolverSequence"` and `"stat"` leave the solver list empty; the generated
+3D three-physics transient sequence is Segregated with `comp1_V` on an iterative
+multigrid node, `comp1_T` and `comp1_u` on Direct PARDISO nodes; COMSOL
+2027.0.0.305.
+
+## Structural transient behavior and solver symptoms
+
+`SolidMechanics` defaults to `StructuralTransientBehavior=IncludeInertia` in v2027; for a slow thermal load the fix is `Quasistatic` (see `physics.md`). In `EcTSmCubeTransient` the inertial system made the transient solver resolve elastic waves and take tiny adaptive steps. The default batch run failed near 54 s with the log banner `/*****Error********/` and:
+
+```text
+Warning: In Solid Mechanics:
+There was an error message from the linear solver.
+The relative error (0.0025) is greater than the relative tolerance.
+```
+
+The generated direct nodes `d1`/`d2` are PARDISO. Replacing them with a fresh `Direct` node is a solver-backend change: a new node defaults to MUMPS. That replacement hides the refinement error but is much slower and is not a fix. The physics setting is the actual repair: with `StructuralTransientBehavior=Quasistatic`, the single 0..500 s case passes 8 checks in about 113 s at the level-4 mesh, with the generated PARDISO nodes unchanged.
+
+The solver tree remains useful for diagnosis: find the `Time` and `Segregated` nodes by type and read each `SegregatedStep`'s `segvar` and `linsolver`; do not infer the failing group from the physics name in the warning alone.
+
+Evidence: the default batch log, the v2027 solver-tree probe (`d1.linsolver=pardiso`, `d2.linsolver=pardiso`, a new Direct node `linsolver=mumps`, both with `iterrefine=on`), and the `EcTSmCubeTransient` full verification on COMSOL 2027.0.0.305.
 
 ## Batch core count (`-np`)
 
@@ -144,13 +174,13 @@ The solver core count is a mandatory explicit integer.
 comsolbatch -inputfile EcSquareStationary.class -outputfile out.mph -batchlog batch.log -stoptime 600 -np 8 EcSquareStationary.mph field.csv
 ```
 
-- `-np` must be a number; any other value (`-np auto`) is turned into an invalid JVM option `-XX:ParallelGCThreads=<value>`, the process dies before writing a batch log, and the failure surfaces as a misleading "export missing".
-- The lab default is `min(8, physical cores)`, overridable with the `COMSOL_NP` environment variable.
-- Small cases run slower with more cores; the largest case (`EcTSmCubeTransient`) takes roughly 150-170 s at 8 cores.
-- `-stoptime <seconds>` bounds the wall time of one batch invocation; the lab runner uses 600 s.
+- `-np` must be a number; any other value (`-np auto`) is turned into an invalid JVM option `-XX:ParallelGCThreads=<value>`, the launcher hangs before writing a batch log, and the failure surfaces as a misleading "export missing".
+- The lab default is `min(8, os.cpu_count())` (logical cores), overridable with the `COMSOL_NP` environment variable.
+- Regular cases take roughly 20-46 s each on v2027 with the lab's 8 cores; the heavy three-physics transient passes in about 113 s but remains marked heavy because it is the largest.
+- `-stoptime <seconds>` bounds the wall time of one batch invocation; the lab uses 600 s for every case.
 - Cases run one at a time, because the largest needs about 4 GB resident memory and parallel cases would contend for it.
 
-Evidence: lab batch runner measurements on COMSOL 6.2 (core-count comparison across the registered cases, EcTSmCubeTransient at 8 cores).
+Evidence: lab batch runner measurements, regular cases and the heavy case; COMSOL 2027.0.0.305.
 
 ## Solver memory and time limits
 
@@ -166,4 +196,4 @@ Evidence: lab batch runner measurements on COMSOL 6.2 (core-count comparison acr
 - On a transient PARDISO timeout, reduce the mesh and the number of time steps rather than raising the limit.
 - The batch log carries the out-of-memory and timeout signals; check its flags before trusting a run (execution.md).
 
-Evidence: lab environment notes for the 6.2 installation, EcTSmCubeTransient (LU memory ceiling), transient PARDISO timeout on the transient ring case, COMSOL 6.2.
+Evidence: lab environment notes, `comsolbatch.ini` (`-Xmx2g`), and the heavy case's solver log; COMSOL 2027.0.0.305.

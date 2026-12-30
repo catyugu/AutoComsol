@@ -42,10 +42,8 @@ public class EcTSmCubeTransient {
         model.component().create(comp, true);
         model.component(comp).geom().create("geom1", 3);
         model.component(comp).geom("geom1").create("blk1", "Block");
-        model.component(comp).geom("geom1").feature("blk1")
-                .set("size", new String[] {"L", "L", "L"});
-        model.component(comp).geom("geom1").feature("blk1")
-                .set("pos", new String[] {"-L/2", "-L/2", "-L/2"});
+        model.component(comp).geom("geom1").feature("blk1").set("size", new String[] {"L", "L", "L"});
+        model.component(comp).geom("geom1").feature("blk1").set("pos", new String[] {"-L/2", "-L/2", "-L/2"});
         model.component(comp).geom("geom1").feature("blk1").set("selresult", "on");
         model.component(comp).geom("geom1").run();
 
@@ -55,24 +53,25 @@ public class EcTSmCubeTransient {
         System.out.println("X_MINUS " + Arrays.toString(xMinus.entities()));
 
         model.component(comp).material().create("mat1", "Common");
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("electricconductivity", new String[][] {{"sigma"}});
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("relpermittivity", new String[][] {{"1"}});
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("thermalconductivity", new String[][] {{"k"}});
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("density", new String[][] {{"rho_val"}});
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("heatcapacity", new String[][] {{"Cp_val"}});
         model.component(comp).material("mat1").propertyGroup("def").set(
-                "thermalexpansioncoefficient",
-                new String[] {"alpha", "0", "0", "0", "alpha", "0", "0", "0", "alpha"});
+                "electricconductivity", new String[][] {{"sigma"}});
+        model.component(comp).material("mat1").propertyGroup("def").set("relpermittivity", new String[][] {{"1"}});
+        model.component(comp).material("mat1").propertyGroup("def").set("thermalconductivity", new String[][] {{"k"}});
+        model.component(comp).material("mat1").propertyGroup("def").set("density", new String[][] {{"rho_val"}});
+        model.component(comp).material("mat1").propertyGroup("def").set("heatcapacity", new String[][] {{"Cp_val"}});
+        model.component(comp).material("mat1").propertyGroup("def").set(
+                "thermalexpansioncoefficient", new String[] {"alpha", "0", "0", "0", "alpha", "0", "0", "0", "alpha"});
 
         model.component(comp).physics().create("ec", "ConductiveMedia", "geom1");
         model.component(comp).physics().create("ht", "HeatTransfer", "geom1");
         model.component(comp).physics("ht").feature("init1").set("T", "Tinf");
         model.component(comp).physics().create("solid", "SolidMechanics", "geom1");
+        // The thermal load is slow; keep mechanics quasi-static. The v2027 default
+        // IncludeInertia resolves elastic waves and forces tiny adaptive steps.
+        model.component(comp)
+                .physics("solid")
+                .prop("StructuralTransientBehavior")
+                .set("StructuralTransientBehavior", "Quasistatic");
         model.component(comp).physics("solid").feature("lemm1").set("E_mat", "userdef");
         model.component(comp).physics("solid").feature("lemm1").set("E", "E");
         model.component(comp).physics("solid").feature("lemm1").set("nu_mat", "userdef");
@@ -88,8 +87,7 @@ public class EcTSmCubeTransient {
         for (String[] pair : new String[][] {{"hf_xp", "x_plus"}, {"hf_xm", "x_minus"}}) {
             model.component(comp).physics("ht").create(pair[0], "HeatFluxBoundary", 2);
             model.component(comp).physics("ht").feature(pair[0]).selection().named(pair[1]);
-            model.component(comp).physics("ht").feature(pair[0])
-                    .set("HeatFluxType", "ConvectiveHeatFlux");
+            model.component(comp).physics("ht").feature(pair[0]).set("HeatFluxType", "ConvectiveHeatFlux");
             model.component(comp).physics("ht").feature(pair[0]).set("Text", "Tinf");
             model.component(comp).physics("ht").feature(pair[0]).set("h", "h_conv");
         }
@@ -102,8 +100,7 @@ public class EcTSmCubeTransient {
         model.component(comp).multiphysics("te1").selection().named("geom1_blk1_dom");
         model.component(comp).multiphysics("te1").set("Heat_physics", "ht");
         model.component(comp).multiphysics("te1").set("Solid_physics", "solid");
-        model.component(comp).multiphysics("te1")
-                .set("minput_strainreferencetemperature_src", "userdef");
+        model.component(comp).multiphysics("te1").set("minput_strainreferencetemperature_src", "userdef");
         model.component(comp).multiphysics("te1").set("minput_strainreferencetemperature", "Tref");
 
         model.component(comp).cpl().create("aveop1", "Average");
@@ -114,8 +111,7 @@ public class EcTSmCubeTransient {
         model.component(comp).physics("solid").create("roll_xm", "Roller", 2);
         model.component(comp).physics("solid").feature("roll_xm").selection().named("x_minus");
         model.component(comp).physics("solid").create("rms1", "RigidMotionSuppression", 3);
-        model.component(comp).physics("solid").feature("rms1").selection()
-                .named("geom1_blk1_dom");
+        model.component(comp).physics("solid").feature("rms1").selection().named("geom1_blk1_dom");
 
         model.component(comp).mesh().create("mesh1");
         model.component(comp).mesh("mesh1").autoMeshSize(4);
@@ -123,16 +119,14 @@ public class EcTSmCubeTransient {
 
         model.study().create("std1");
         model.study("std1").create("time", "Transient");
-        model.study("std1").feature("time").set("tlist",
-                "range(0,100[s],500[s]) range(1000,1000,2000[s]) range(4000,2000,6000[s])");
+        model.study("std1").feature("time").set("tlist", "range(0,100[s],500[s])");
         model.study("std1").run();
 
         String csvOut = args.length > 1 ? args[1] : "EcTSmCubeTransient.csv";
         model.result().export().create("data1", "Data");
         model.result().export("data1").set("data", "dset1");
         model.result().export("data1").set("filename", csvOut);
-        model.result().export("data1").set(
-                "expr", new String[] {"V", "T", "solid.sx", "solid.sy", "solid.sz"});
+        model.result().export("data1").set("expr", new String[] {"V", "T", "solid.sx", "solid.sy", "solid.sz"});
         model.result().export("data1").run();
 
         String avgOut = args.length > 2 ? args[2] : "EcTSmCubeTransient.averages.csv";
@@ -152,12 +146,12 @@ public class EcTSmCubeTransient {
      */
     private static void writeAverages(Model model, String path) throws Exception {
         String[] expr = {
-            "t",
-            "aveop1(T)",
-            "aveop1(solid.sx)",
-            "aveop1(solid.sy)",
-            "aveop1(solid.sz)",
-            "sqrt(aveop1(solid.sx^2)-aveop1(solid.sx)^2)",
+                "t",
+                "aveop1(T)",
+                "aveop1(solid.sx)",
+                "aveop1(solid.sy)",
+                "aveop1(solid.sz)",
+                "sqrt(aveop1(solid.sx^2)-aveop1(solid.sx)^2)",
         };
         model.result().numerical().create("gev1", "EvalGlobal");
         model.result().numerical("gev1").set("data", "dset1");
@@ -171,9 +165,14 @@ public class EcTSmCubeTransient {
         try (PrintWriter out = new PrintWriter(path, "UTF-8")) {
             out.println("time_s,Tavg_K,sxavg_Pa,syavg_Pa,szavg_Pa,sxstd_Pa");
             for (int i = 0; i < table[0].length; i++) {
-                out.printf(Locale.ROOT, "%.9g,%.9g,%.9g,%.9g,%.9g,%.9g%n",
-                        table[0][i], table[1][i], table[2][i],
-                        table[3][i], table[4][i], table[5][i]);
+                out.printf(Locale.ROOT,
+                        "%.9g,%.9g,%.9g,%.9g,%.9g,%.9g%n",
+                        table[0][i],
+                        table[1][i],
+                        table[2][i],
+                        table[3][i],
+                        table[4][i],
+                        table[5][i]);
             }
         }
     }

@@ -36,8 +36,8 @@ public class EcSquareStationary {
         System.out.println("RIGHT_EDGES " + Arrays.toString(right.entities()));
 
         model.component(comp).material().create("mat1", "Common");
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("electricconductivity", new String[][] {{"sigma"}});
+        model.component(comp).material("mat1").propertyGroup("def").set(
+                "electricconductivity", new String[][] {{"sigma"}});
 
         model.component(comp).physics().create("ec", "ConductiveMedia", "geom1");
         model.component(comp).physics("ec").create("term1", "Terminal", 1);

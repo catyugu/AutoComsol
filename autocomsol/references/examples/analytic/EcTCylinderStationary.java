@@ -45,23 +45,18 @@ public class EcTCylinderStationary {
         model.component(comp).geom("geom1").create("cyl_out", "Cylinder");
         model.component(comp).geom("geom1").feature("cyl_out").set("r", "r2");
         model.component(comp).geom("geom1").feature("cyl_out").set("h", "L");
-        model.component(comp).geom("geom1").feature("cyl_out")
-                .set("pos", new String[] {"0", "0", "-L/2"});
+        model.component(comp).geom("geom1").feature("cyl_out").set("pos", new String[] {"0", "0", "-L/2"});
         model.component(comp).geom("geom1").create("cyl_rm", "Cylinder");
         model.component(comp).geom("geom1").feature("cyl_rm").set("r", "r1");
         model.component(comp).geom("geom1").feature("cyl_rm").set("h", "L");
-        model.component(comp).geom("geom1").feature("cyl_rm")
-                .set("pos", new String[] {"0", "0", "-L/2"});
+        model.component(comp).geom("geom1").feature("cyl_rm").set("pos", new String[] {"0", "0", "-L/2"});
         model.component(comp).geom("geom1").create("diff1", "Difference");
-        model.component(comp).geom("geom1").feature("diff1").selection("input")
-                .set(new String[] {"cyl_out"});
-        model.component(comp).geom("geom1").feature("diff1").selection("input2")
-                .set(new String[] {"cyl_rm"});
+        model.component(comp).geom("geom1").feature("diff1").selection("input").set(new String[] {"cyl_out"});
+        model.component(comp).geom("geom1").feature("diff1").selection("input2").set(new String[] {"cyl_rm"});
         model.component(comp).geom("geom1").create("cyl_core", "Cylinder");
         model.component(comp).geom("geom1").feature("cyl_core").set("r", "r1");
         model.component(comp).geom("geom1").feature("cyl_core").set("h", "L");
-        model.component(comp).geom("geom1").feature("cyl_core")
-                .set("pos", new String[] {"0", "0", "-L/2"});
+        model.component(comp).geom("geom1").feature("cyl_core").set("pos", new String[] {"0", "0", "-L/2"});
 
         // Publish each feature's own domain, so the materials follow the geometry intent.
         model.component(comp).geom("geom1").feature("diff1").set("selresult", "on");
@@ -86,33 +81,35 @@ public class EcTCylinderStationary {
 
         model.component(comp).material().create("mat_core", "Common");
         model.component(comp).material("mat_core").selection().named("geom1_cyl_core_dom");
-        model.component(comp).material("mat_core").propertyGroup("def")
+        model.component(comp)
+                .material("mat_core")
+                .propertyGroup("def")
                 .set("electricconductivity", new String[][] {{"sigma1"}});
-        model.component(comp).material("mat_core").propertyGroup("def")
-                .set("relpermittivity", new String[][] {{"1"}});
-        model.component(comp).material("mat_core").propertyGroup("def")
+        model.component(comp).material("mat_core").propertyGroup("def").set("relpermittivity", new String[][] {{"1"}});
+        model.component(comp)
+                .material("mat_core")
+                .propertyGroup("def")
                 .set("thermalconductivity", new String[][] {{"k1"}});
-        model.component(comp).material("mat_core").propertyGroup("def")
-                .set("density", new String[][] {{"rho1"}});
-        model.component(comp).material("mat_core").propertyGroup("def")
-                .set("heatcapacity", new String[][] {{"Cp1"}});
+        model.component(comp).material("mat_core").propertyGroup("def").set("density", new String[][] {{"rho1"}});
+        model.component(comp).material("mat_core").propertyGroup("def").set("heatcapacity", new String[][] {{"Cp1"}});
 
         model.component(comp).material().create("mat_shell", "Common");
         model.component(comp).material("mat_shell").selection().named("geom1_diff1_dom");
-        model.component(comp).material("mat_shell").propertyGroup("def")
+        model.component(comp)
+                .material("mat_shell")
+                .propertyGroup("def")
                 .set("electricconductivity", new String[][] {{"sigma2"}});
-        model.component(comp).material("mat_shell").propertyGroup("def")
-                .set("relpermittivity", new String[][] {{"1"}});
-        model.component(comp).material("mat_shell").propertyGroup("def")
+        model.component(comp).material("mat_shell").propertyGroup("def").set("relpermittivity", new String[][] {{"1"}});
+        model.component(comp)
+                .material("mat_shell")
+                .propertyGroup("def")
                 .set("thermalconductivity", new String[][] {{"k2"}});
-        model.component(comp).material("mat_shell").propertyGroup("def")
-                .set("density", new String[][] {{"rho2"}});
-        model.component(comp).material("mat_shell").propertyGroup("def")
-                .set("heatcapacity", new String[][] {{"Cp2"}});
-        System.out.println("CORE_DOMAINS "
-                + Arrays.toString(model.component(comp).material("mat_core").selection().entities()));
-        System.out.println("SHELL_DOMAINS "
-                + Arrays.toString(model.component(comp).material("mat_shell").selection().entities()));
+        model.component(comp).material("mat_shell").propertyGroup("def").set("density", new String[][] {{"rho2"}});
+        model.component(comp).material("mat_shell").propertyGroup("def").set("heatcapacity", new String[][] {{"Cp2"}});
+        System.out.println(
+                "CORE_DOMAINS " + Arrays.toString(model.component(comp).material("mat_core").selection().entities()));
+        System.out.println(
+                "SHELL_DOMAINS " + Arrays.toString(model.component(comp).material("mat_shell").selection().entities()));
 
         model.component(comp).physics().create("ec", "ConductiveMedia", "geom1");
         model.component(comp).physics().create("ht", "HeatTransfer", "geom1");
@@ -124,12 +121,10 @@ public class EcTCylinderStationary {
         model.component(comp).physics("ec").create("gnd1", "Ground", 2);
         model.component(comp).physics("ec").feature("gnd1").selection().named("bottom");
 
-        for (String[] pair : new String[][] {
-            {"hf_wall", "wall"}, {"hf_top", "top"}, {"hf_bottom", "bottom"}}) {
+        for (String[] pair : new String[][] {{"hf_wall", "wall"}, {"hf_top", "top"}, {"hf_bottom", "bottom"}}) {
             model.component(comp).physics("ht").create(pair[0], "HeatFluxBoundary", 2);
             model.component(comp).physics("ht").feature(pair[0]).selection().named(pair[1]);
-            model.component(comp).physics("ht").feature(pair[0])
-                    .set("HeatFluxType", "ConvectiveHeatFlux");
+            model.component(comp).physics("ht").feature(pair[0]).set("HeatFluxType", "ConvectiveHeatFlux");
             model.component(comp).physics("ht").feature(pair[0]).set("Text", "Tinf");
             model.component(comp).physics("ht").feature(pair[0]).set("h", "h_conv");
         }

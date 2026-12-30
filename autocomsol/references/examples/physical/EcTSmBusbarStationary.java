@@ -106,8 +106,7 @@ public class EcTSmBusbarStationary {
         geom.feature("cyl3").set("axis", new String[] {"0", "0", "1"});
         geom.feature("cyl3").set("contributeto", "csel_bolts");
         geom.create("uni1", "Union");
-        geom.feature("uni1").selection("input")
-                .set(new String[] {"ext1", "cyl1", "cyl2", "cyl3"});
+        geom.feature("uni1").selection("input").set(new String[] {"ext1", "cyl1", "cyl2", "cyl3"});
 
         // Publish the busbar domain, the union of everything, and the bolt domains.
         geom.feature("ext1").set("selresult", "on");
@@ -116,8 +115,7 @@ public class EcTSmBusbarStationary {
 
         // Bolt ends: the vertical bolt protrudes along +x, the two horizontal bolts along -z.
         SelectionFeature high = faceAtX(model, comp, "high", "xVert0+3*tbb", "yc", "zVert", "rad_1");
-        SelectionFeature ground = faceAtZ(model, comp, "ground", "zHorz0-3*tbb",
-                "xHorz", "yc", "yHalf+rad_1", "rad_1");
+        SelectionFeature ground = faceAtZ(model, comp, "ground", "zHorz0-3*tbb", "xHorz", "yc", "yHalf+rad_1", "rad_1");
         // Face counts are unambiguous; the domain sets are bound by name, so the solve itself shows
         // whether the copper and titanium regions came out right (different conductivity, different
         // Joule heating).
@@ -144,13 +142,33 @@ public class EcTSmBusbarStationary {
         conv.set("entitydim", "2");
         conv.set("add", new String[] {"exterior"});
         conv.set("subtract", new String[] {"fixed"});
-        System.out.println("EXTERIOR_FACES " + exterior.entities().length
-                + " CONVECTION_FACES " + conv.entities().length);
+        System.out.println(
+                "EXTERIOR_FACES " + exterior.entities().length + " CONVECTION_FACES " + conv.entities().length);
 
-        setMaterial(model, comp, "mat_Cu", "Copper", "geom1_ext1_dom",
-                "sigma_Cu", "k_Cu", "rho_Cu", "Cp_Cu", "alpha_Cu", "E_Cu", "nu_Cu");
-        setMaterial(model, comp, "mat_Ti", "Titanium beta-21S", "geom1_csel_bolts_dom",
-                "sigma_Ti", "k_Ti", "rho_Ti", "Cp_Ti", "alpha_Ti", "E_Ti", "nu_Ti");
+        setMaterial(model,
+                comp,
+                "mat_Cu",
+                "Copper",
+                "geom1_ext1_dom",
+                "sigma_Cu",
+                "k_Cu",
+                "rho_Cu",
+                "Cp_Cu",
+                "alpha_Cu",
+                "E_Cu",
+                "nu_Cu");
+        setMaterial(model,
+                comp,
+                "mat_Ti",
+                "Titanium beta-21S",
+                "geom1_csel_bolts_dom",
+                "sigma_Ti",
+                "k_Ti",
+                "rho_Ti",
+                "Cp_Ti",
+                "alpha_Ti",
+                "E_Ti",
+                "nu_Ti");
 
         model.component(comp).physics().create("ec", "ConductiveMedia", "geom1");
         model.component(comp).physics().create("ht", "HeatTransfer", "geom1");
@@ -182,8 +200,7 @@ public class EcTSmBusbarStationary {
         model.component(comp).multiphysics("te1").selection().named("geom1_uni1_dom");
         model.component(comp).multiphysics("te1").set("Heat_physics", "ht");
         model.component(comp).multiphysics("te1").set("Solid_physics", "solid");
-        model.component(comp).multiphysics("te1")
-                .set("minput_strainreferencetemperature_src", "userdef");
+        model.component(comp).multiphysics("te1").set("minput_strainreferencetemperature_src", "userdef");
         model.component(comp).multiphysics("te1").set("minput_strainreferencetemperature", "T0");
 
         model.component(comp).mesh().create("mesh1");
@@ -204,16 +221,22 @@ public class EcTSmBusbarStationary {
         model.result().export().create("data1", "Data");
         model.result().export("data1").set("data", "dset1");
         model.result().export("data1").set("filename", csvOut);
-        model.result().export("data1").set("expr", new String[] {
-            "V", "T", "ec.normJ", "ec.Qrh", "solid.disp", "solid.mises",
-            "solid.sx", "solid.sy", "solid.sz"});
+        model.result().export("data1").set("expr",
+                new String[] {"V",
+                        "T",
+                        "ec.normJ",
+                        "ec.Qrh",
+                        "solid.disp",
+                        "solid.mises",
+                        "solid.sx",
+                        "solid.sy",
+                        "solid.sz"});
         model.result().export("data1").run();
 
         String reactionOut = args.length > 2 ? args[2] : "EcTSmBusbarStationary.reactions.csv";
         model.result().numerical().create("gev_rf", "EvalGlobal");
         model.result().numerical("gev_rf").set("data", "dset1");
-        model.result().numerical("gev_rf")
-                .set("expr", new String[] {"intop_fix(solid.RFx)", "intop_fix(solid.sx)"});
+        model.result().numerical("gev_rf").set("expr", new String[] {"intop_fix(solid.RFx)", "intop_fix(solid.sx)"});
         model.result().numerical("gev_rf").run();
         double[][] reaction = model.result().numerical("gev_rf").getReal();
         try (PrintWriter out = new PrintWriter(reactionOut, "UTF-8")) {
@@ -227,8 +250,8 @@ public class EcTSmBusbarStationary {
     }
 
     /** Selects the circular face on the plane x, centred at (y, z). */
-    private static SelectionFeature faceAtX(Model model, String comp, String tag,
-            String x, String y, String z, String r) {
+    private static SelectionFeature faceAtX(
+            Model model, String comp, String tag, String x, String y, String z, String r) {
         SelectionFeature sel = model.component(comp).selection().create(tag, "Box");
         sel.set("entitydim", "2");
         sel.set("xmin", "(" + x + ")-1e-7[m]");
@@ -242,8 +265,8 @@ public class EcTSmBusbarStationary {
     }
 
     /** Selects the two circular faces on the plane z, centred at y +/- half. */
-    private static SelectionFeature faceAtZ(Model model, String comp, String tag,
-            String z, String x, String y, String half, String r) {
+    private static SelectionFeature faceAtZ(
+            Model model, String comp, String tag, String z, String x, String y, String half, String r) {
         SelectionFeature sel = model.component(comp).selection().create(tag, "Box");
         sel.set("entitydim", "2");
         sel.set("zmin", "(" + z + ")-1e-7[m]");
@@ -257,9 +280,18 @@ public class EcTSmBusbarStationary {
     }
 
     /** Writes the electrical, thermal, expansion and elastic properties of one material. */
-    private static void setMaterial(Model model, String comp, String tag, String name,
-            String domainSelection, String sigma, String k, String rho, String cp,
-            String alpha, String E, String nu) {
+    private static void setMaterial(Model model,
+            String comp,
+            String tag,
+            String name,
+            String domainSelection,
+            String sigma,
+            String k,
+            String rho,
+            String cp,
+            String alpha,
+            String E,
+            String nu) {
         model.component(comp).material().create(tag, "Common");
         Material mat = model.component(comp).material(tag);
         mat.label(name);
@@ -269,8 +301,8 @@ public class EcTSmBusbarStationary {
         mat.propertyGroup("def").set("thermalconductivity", new String[][] {{k}});
         mat.propertyGroup("def").set("density", new String[][] {{rho}});
         mat.propertyGroup("def").set("heatcapacity", new String[][] {{cp}});
-        mat.propertyGroup("def").set("thermalexpansioncoefficient",
-                new String[] {alpha, "0", "0", "0", alpha, "0", "0", "0", alpha});
+        mat.propertyGroup("def").set(
+                "thermalexpansioncoefficient", new String[] {alpha, "0", "0", "0", alpha, "0", "0", "0", alpha});
         mat.materialModel().create("Enu", "YoungsModulusAndPoissonsRatio");
         mat.propertyGroup("Enu").set("E", new String[][] {{E}});
         mat.propertyGroup("Enu").set("nu", new String[][] {{nu}});

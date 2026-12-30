@@ -24,9 +24,11 @@ model.component(comp).geom("geom1").feature("sq1").set("pos", new String[] {"-L/
 - `model.param().set(name, value, description)`: the value is an expression string carrying its unit in brackets, the third argument is free-text description.
 - An expression may reference other parameters (`Q0` above); the reference is by name in any property that accepts an expression (`"L"`, `"-L/2"`, `"h_conv"`, `"0.01[m]"`).
 - The `double` / `double[]` overloads of `set` carry no unit and are read in the geometry base unit (metres); use the `String` form for anything parameterized.
-- Name collision rule: a parameter must not take the exact name of a COMSOL built-in variable or a physics feature. `h` fails the solve outright with "Duplicate parameter/variable name. Variable: h"; `h_mesh` fails the same way at "Compile Equations" (a reserved mesh name), not at `param().set()`. A name that collides with a physics variable or feature (`rho`, `Cp`) instead resolves to **0**. The collision is exact-name, not prefix: the suffixed `h_conv`, `h_b`, `rho_val`, `Cp_val`, `k_fin` are safe, and the cases use them.
+- Name collision rule: choose parameter names that do not shadow a COMSOL built-in variable or physics feature. The cases use suffixed names such as `h_conv`, `h_b`, `rho_val`, `Cp_val`, and `k_fin`.
 
-Evidence: `examples/analytic/EcSquareStationary.java` (`h_conv`), `examples/analytic/TRingTransient.java` (`rho_val`/`Cp_val`); fuse probe (`h_mesh` collision); COMSOL 6.2, 2026-12-04.
+Evidence: `examples/analytic/EcSquareStationary.java` (`h_conv`),
+`examples/analytic/TRingTransient.java` (`rho_val`/`Cp_val`), and the v2027
+regression; COMSOL 2027.0.0.305.
 
 ## 2D primitives: Square, Rectangle, Circle
 
@@ -54,11 +56,12 @@ model.component(comp).geom("geom1").run();
 | `Rectangle` | `size`, 2-vector (width, height) | lower-left corner |
 | `Circle`    | `r`, scalar radius               | centre            |
 
-- `Square.size` is a scalar, not a vector; a vector raises "Expected a finite real number, Expected unit is: m".
+- `Square.size` is a scalar, not a vector.
 - `pos` is never the centre for `Square`/`Rectangle`: a square centred on the origin is `size="L"` plus `pos={"-L/2","-L/2"}`.
 - `Circle` has no `size` key at all; radius is `r`. A `Circle` pair plus `Difference` gives an annulus.
 
-Evidence: the scalar `size` rejection and the `Rectangle` construction measured on 6.2, 2026-12-04; `examples/analytic/TRingTransient.java` (`Circle` annulus).
+Evidence: `examples/analytic/TRingTransient.java` (`Circle` annulus) and
+`ProbeSuite` (`geometry.array`); COMSOL 2027.0.0.305.
 
 ## 3D primitives: Block, Cylinder
 
@@ -87,7 +90,7 @@ model.component(comp).geom("geom1").run();
 - `base="center"` moves the anchor to the block centre, which is how a centred periodic unit cell is built.
 - `Cylinder` takes scalars `r` and `h` (not a `size` vector); the axis defaults to +z and `axis` reorients it, e.g. `{"1","0","0"}` for a bolt along x.
 
-Evidence: `examples/analytic/SmPlateHoleStationary.java` (corner anchor, base-face position), `examples/analytic/EmwSlabSweepFrequency.java` (`base="center"`), `examples/physical/EcTSmBusbarStationary.java` (`axis`), COMSOL 6.2.
+Evidence: `examples/analytic/SmPlateHoleStationary.java` (corner anchor, base-face position), `examples/analytic/EmwSlabSweepFrequency.java` (`base="center"`), `examples/physical/EcTSmBusbarStationary.java` (`axis`); COMSOL 2027.0.0.305.
 
 ## WorkPlane with a nested 2D sequence
 
@@ -111,13 +114,13 @@ plane.feature("fil1").set("radius", "tbb");
 plane.run();
 ```
 
-- `quickplane` fixes the plane orientation without a coordinate-system node; `"xz"` is the case-validated value, and `"xy"` is validated by the fuse probe. For a centred extrusion, `set("quickz", "-t/2")` offsets an `xy` plane along its normal, so the swept solid spans z=[-t/2, t/2] instead of starting at z=0; the offset is a plane-coordinate expression.
+- `quickplane` fixes the plane orientation without a coordinate-system node; `"xz"` is the case-validated value, and `"xy"` is validated by `ProbeSuite` (`geometry.revolve`). For a centred extrusion, `set("quickz", "-t/2")` offsets an `xy` plane along its normal, so the swept solid spans z=[-t/2, t/2] instead of starting at z=0; the offset is a plane-coordinate expression.
 - `feature("wp1").geom()` returns the inner `GeomSequence`; `create`, `feature`, `selection` and `run` behave exactly as in a 2D geometry, and the inner sequence needs its own `run()` before Extrude or Revolve consumes the plane.
 - A feature that consumes a boolean result names it with a `(1)` suffix: `selection("point").set("dif1(1)", new int[] {3})`. A fillet applied to a previous fillet uses `"fil1(1)"` in the same way.
 - `selection("point")` is the vertex selection of a sketch feature; the dimension is implicit in the selection name (`point`, `edge`, `boundary`, `domain`), not passed as an argument.
 - The point ids are the sketch's vertex ids. The busbar rounds a re-entrant corner with explicit ids; the inner work-plane sequence cannot be queried for them before the 3D geometry is finalized (`getVertexCoord`/`getNFaces` throw "no finalized geometry"; see geometry-selection.md), so a symmetric multi-corner fillet needs explicit ids or a primitive construction.
 
-Evidence: `examples/physical/EcTSmBusbarStationary.java` (sketch, Difference, two chained fillets); fuse probe (`quickplane="xy"` + `quickz` centring; inner-sequence topology query fails); COMSOL 6.2, 2026-12-04.
+Evidence: `examples/physical/EcTSmBusbarStationary.java` (sketch, Difference, two chained fillets); `ProbeSuite` (`geometry.revolve`: `quickplane="xy"` with `quickz` centring, and the inner sequence not queryable); COMSOL 2027.0.0.305.
 
 ## Extrude a work plane into 3D
 
@@ -135,7 +138,7 @@ model.component(comp).geom("geom1").run("ext1");
 - `geom.run("ext1")` builds only that feature, which is how the extruded body becomes available to the following features while the rest of the sequence is built later by `geom.run()`.
 - The sweep starts at the work plane, not at the global origin; offset the plane first (`quickz` for `xy`) when the solid must be centred on the axis.
 
-Evidence: `examples/physical/EcTSmBusbarStationary.java` (L-section extruded to the busbar width); fuse probe (`quickz`-centred 1 mm extrusion); COMSOL 6.2, 2026-12-04.
+Evidence: `examples/physical/EcTSmBusbarStationary.java` (L-section extruded to the busbar width); `ProbeSuite` (`geometry.revolve`: `quickz`-centred 1 mm extrusion); COMSOL 2027.0.0.305.
 
 ## Revolve a work-plane sketch
 
@@ -153,7 +156,7 @@ model.component(comp).geom("geom1").feature("rev1").set("angtype", "full");
 - `angtype="full"` is a 360 degree revolution; the cases use only the full form.
 - A rectangle that starts at r > 0 in an xz sketch revolves into a hollow shell, so the section must be drawn between the inner and outer radius.
 
-Evidence: `ProbeSuite` (`geometry.revolve`); COMSOL 6.2.
+Evidence: `ProbeSuite` (`geometry.revolve`); COMSOL 2027.0.0.305.
 
 ## Array and the required Union
 
@@ -174,7 +177,7 @@ model.component(comp).geom("geom1").feature("uni1").selection("input").set(new S
 - The arrayed copies are disjoint: three copies produce three separate domains (probe `geometry.array`). A conduction, heat or structural model needs them merged with a `Union` before meshing, otherwise the bodies do not share a node.
 - `Union` with the default `intbnd="on"` keeps the internal interfaces, so the merged solid still exposes one domain per original body for material assignment.
 
-Evidence: `ProbeSuite` (`geometry.array`); COMSOL 6.2.
+Evidence: `ProbeSuite` (`geometry.array`); COMSOL 2027.0.0.305.
 
 ## Difference and Union
 
@@ -193,9 +196,9 @@ model.component(comp).geom("geom1").feature("uni1").selection("input").set(new S
 - The call form is dimension-independent: circle minus circle gives a 2D annulus, cylinder minus cylinder gives a 3D tube.
 - A boolean splits each original face into several patches (a cylinder-minus-cylinder leaves four wall patches per cylindrical surface), so a boundary condition must collect every patch; select natively per `selections.md` or probe per `geometry-selection.md`, never one first match.
 - `Union` merges bodies rather than erasing interfaces: its `intbnd` default is `on`, read back from a freshly created feature (see `api-evidence.md`).
-- `intbnd="off"` dissolves the seams between touching bodies so the union becomes one domain; the fuse's plate plus four transition patches went from 7 domains by default to 1 with `off`. Use it when the members are one material region; keep the default when the internal interfaces are material boundaries.
+- `intbnd="off"` dissolves the seams between touching bodies so the union becomes one domain. Use it when the members are one material region; keep the default when the internal interfaces are material boundaries.
 
-Evidence: `examples/analytic/TRingTransient.java` (circle minus circle); fuse probe (7 domains -> 1 with `intbnd="off"`); COMSOL 6.2, 2026-12-04.
+Evidence: `examples/analytic/TRingTransient.java` (circle minus circle); `ProbeSuite` (`geometry.revolve`: default `intbnd` keeps 2 domains, `intbnd="off"` gives 1); COMSOL 2027.0.0.305.
 
 ## Entity dimension convention
 
@@ -220,4 +223,4 @@ model.component(comp).physics("solid").create("rms1", "RigidMotionSuppression", 
 - Constraint features follow the same rule: `Fixed` and `Roller` are boundary features (1 in 2D, 2 in 3D) while `RigidMotionSuppression` is a domain feature (3 in 3D).
 - A wrong dimension either fails at creation or leaves the feature selecting nothing; check the entity count as described in `selections.md`.
 
-Evidence: `examples/analytic/TRingTransient.java` (2D: 1 and 2), `examples/analytic/EcTSmCubeTransient.java` (3D: 2), `examples/analytic/SmPlateHoleStationary.java` (3D: 3); COMSOL 6.2.
+Evidence: `examples/analytic/TRingTransient.java` (2D: 1 and 2), `examples/analytic/EcTSmCubeTransient.java` (3D: 2), `examples/analytic/SmPlateHoleStationary.java` (3D: 3); COMSOL 2027.0.0.305.

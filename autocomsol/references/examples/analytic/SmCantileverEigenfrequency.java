@@ -32,10 +32,8 @@ public class SmCantileverEigenfrequency {
         model.component().create(comp, true);
         model.component(comp).geom().create("geom1", 3);
         model.component(comp).geom("geom1").create("blk1", "Block");
-        model.component(comp).geom("geom1").feature("blk1")
-                .set("size", new String[] {"L_b", "b_b", "b_b"});
-        model.component(comp).geom("geom1").feature("blk1")
-                .set("pos", new String[] {"0", "-b_b/2", "-b_b/2"});
+        model.component(comp).geom("geom1").feature("blk1").set("size", new String[] {"L_b", "b_b", "b_b"});
+        model.component(comp).geom("geom1").feature("blk1").set("pos", new String[] {"0", "-b_b/2", "-b_b/2"});
         model.component(comp).geom("geom1").run();
 
         SelectionFeature fixed = model.component(comp).selection().create("fixed", "Box");
@@ -50,8 +48,7 @@ public class SmCantileverEigenfrequency {
         System.out.println("FIXED_FACES=" + Arrays.toString(fixed.entities()));
 
         model.component(comp).material().create("mat1", "Common");
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("density", new String[][] {{"rho_b"}});
+        model.component(comp).material("mat1").propertyGroup("def").set("density", new String[][] {{"rho_b"}});
         model.component(comp).physics().create("solid", "SolidMechanics", "geom1");
         model.component(comp).physics("solid").feature("lemm1").set("E_mat", "userdef");
         model.component(comp).physics("solid").feature("lemm1").set("E", "E_b");

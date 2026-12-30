@@ -4,8 +4,7 @@ ec_square_stationary.py — 实验 E1: 2D 方板导电稳态 验证
 
 解析解: V=0.5-x（线性），E=1 V/m，J=σE=5.998e7 A/m²（σ=5.998e7 S/m 均匀）。
 列约定: x,y,V,ec.normJ。
-注意: 物理场是 ConductiveMedia（导电），场量是电流密度 ec.normJ；J=σE=5.998e7 A/m²
-（历史修复: 原检查量名 normE/期望 1 与导出列 ec.normJ 不符）。
+注意: 物理场是 ConductiveMedia（导电），场量是电流密度 ec.normJ；J=σE=5.998e7 A/m²。
 
 用法:
     python ec_square_stationary.py <csv-path> <json-out> <md-out>

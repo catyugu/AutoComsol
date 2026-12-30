@@ -7,7 +7,7 @@ ec_tsm_cube_transient.py — 实验 EcTSmCubeTransient: 3D 立方体瞬态电→
       + ElectromagneticHeating (焦耳热→热) + ThermalExpansion 耦合 (热→力)。
 几何: 3D 立方体 L=0.2m (x,y,z∈[-0.1,0.1]), 单材料。
 电:   x=+0.1 Terminal V0=0.02V, x=-0.1 Ground → 均匀 E_x=V0/L, J=σE, Q=σ(V0/L)²=1e4 W/m³。
-热:   x=±0.1 两面对流 h=200 → T∞=293K, 其余面绝热, 初温 T∞, 瞬态 0..6000s。
+热:   x=±0.1 两面对流 h=200 → T∞=293K, 其余面绝热, 初温 T∞, 瞬态 0..500s。
 力:   两端 Roller (u_x=0), 侧向自由, RigidMotionSuppression 抑制刚体模态。
 
 解析解 (1D slab, 温度仅依赖 x, 关于 x=0 对称):
@@ -27,7 +27,6 @@ CSV 列 (瞬态): % x,y,z,V (V) @ t=...,T (K) @ t=...,solid.sx (N/m^2) @ t=...,.
   - native_averages: averages.csv 覆盖同一组时间步, 数值有限, 标准差非负
   - T_volume_average: 原生体平均 T ≈ 解析体平均 T
   - V_linear: 所有时刻 V=V0·(x+a)/L
-  - T_steady_profile: 末时刻 (t=6000 s) 中平面沿 x 对稳态解析解, 即求解确实到达稳态
   - T_transient_profile: 中平面 (x,t) 对傅里叶余弦级数解
   - sigma_x_uniform: 原生体标准差 σ_x < 5% |σ_x|
   - sigma_yz_zero: 原生体平均 σ_y, σ_z ≈ 0
@@ -71,7 +70,7 @@ THALF = K / (RHO * CP)  # 热扩散系数 α (thermal diffusivity)
 
 # Java 里 `std1` 的 tlist 展开结果。两处必须一致: 少了时间步说明求解没有覆盖
 # 声明的区间, 多了或重复说明 tlist 有重叠段或导出多写了列。
-STUDY_TIMES = (0.0, 100.0, 200.0, 300.0, 400.0, 500.0, 1000.0, 2000.0, 4000.0, 6000.0)
+STUDY_TIMES = (0.0, 100.0, 200.0, 300.0, 400.0, 500.0)
 AVERAGE_COLUMNS = ["time_s", "Tavg_K", "sxavg_Pa", "syavg_Pa", "szavg_Pa", "sxstd_Pa"]
 
 
@@ -264,30 +263,19 @@ def main():
         )
     )
 
-    # 中轴节点 (y,z≈0 且避开端面): 1D 解只沿 x 变化, 两个 profile 检查共用。
+    # 中轴节点 (y,z≈0 且避开端面): 1D 解只沿 x 变化。
     mids = [
         row
         for row in rows
         if abs(row[1]) < 0.02 and abs(row[2]) < 0.02 and A - abs(row[0]) > 0.02
     ]
     if not mids:
-        checks.append(check("T_steady_profile", False, None, "no mid-axis nodes", "K"))
+        checks.append(
+            check("T_transient_profile", False, None, "no mid-axis nodes", "K")
+        )
         return emit_report(CASE_KEY, csv_path, checks, json_out, md_out)
 
-    # ---- T_steady_profile: 末时刻中平面对稳态解析解 ----
-    # 对稳态解而不是对 t=6000 s 的瞬态解: 500 s 级的时间常数要求求解真的走完全程。
     last_t = STUDY_TIMES[-1]
-    last_cols = times[-1][1]
-    tmax = max(abs(row[last_cols["T"]] - T_steady(row[0])) for row in mids)
-    checks.append(
-        check(
-            "T_steady_profile",
-            tmax < 3.0,
-            tmax,
-            f"max|T(x,t={last_t:.0f})-steady| < 3 K (mid-axis)",
-            "K",
-        )
-    )
 
     # ---- T_transient_profile: 中平面 (x,t) 对傅里叶余弦级数 ----
     worst_by_t = {

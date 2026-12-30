@@ -15,11 +15,12 @@ import java.util.Arrays;
  * the cylindrical wall: the wall lies entirely inside that box while every other face runs past
  * it, so the curved face needs no id and no geometry sampling.
  *
- * <p>The wall size alone decides the answer, and it is cheap because only the wall carries it.
- * Volume 20 mm plus wall 2.5 mm reaches Kt = 3.08 on 14k elements; the same model with one uniform
- * 10 mm size spends 77k elements and reads Kt = 2.34, because a 10 mm wall cannot represent the
- * rim; first-order elements on the 79k-element 8 mm mesh read Kt = 1.68, so the quadratic default
- * is what makes the coarse wall affordable.
+ * <p>Only the hole wall carries the local size: the 20 mm volume with a 2.5 mm wall
+ * gives 13,803 elements and a mid-thickness equator Kt of 2.88; refining the wall to
+ * 1.25 mm gives 27,447 elements and 2.86. The hole/free-surface intersection has a
+ * corner singularity whose pointwise nodal peak is not the through-thickness stress
+ * concentration, so the verification reads only the mid-quarter of the plate thickness.
+ * The case keeps COMSOL's quadratic default elements.
  */
 public class SmPlateHoleStationary {
     public static void main(String[] args) throws Exception {
@@ -42,29 +43,26 @@ public class SmPlateHoleStationary {
         model.component(comp).geom().create("geom1", 3);
         // Block: x in [0,W], y in [0,W], z in [0,t]
         model.component(comp).geom("geom1").create("blk1", "Block");
-        model.component(comp).geom("geom1").feature("blk1")
-                .set("size", new String[] {"W", "W", "t"});
+        model.component(comp).geom("geom1").feature("blk1").set("size", new String[] {"W", "W", "t"});
         // Cylinder: radius a, axis +z from z = 0, so the difference leaves one quarter of the hole
         model.component(comp).geom("geom1").create("cyl1", "Cylinder");
         model.component(comp).geom("geom1").feature("cyl1").set("r", "a");
         model.component(comp).geom("geom1").feature("cyl1").set("h", "t");
         model.component(comp).geom("geom1").create("diff1", "Difference");
-        model.component(comp).geom("geom1").feature("diff1").selection("input")
-                .set(new String[] {"blk1"});
-        model.component(comp).geom("geom1").feature("diff1").selection("input2")
-                .set(new String[] {"cyl1"});
+        model.component(comp).geom("geom1").feature("diff1").selection("input").set(new String[] {"blk1"});
+        model.component(comp).geom("geom1").feature("diff1").selection("input2").set(new String[] {"cyl1"});
         model.component(comp).geom("geom1").run();
 
-        SelectionFeature hole = box(model, comp, "hole", 2,
-                "-1e-6[m]", "a+1e-6[m]", "-1e-6[m]", "a+1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
-        SelectionFeature symX = box(model, comp, "sym_x", 2,
-                "-1e-6[m]", "1e-6[m]", "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
-        SelectionFeature symY = box(model, comp, "sym_y", 2,
-                "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
-        SelectionFeature load = box(model, comp, "load", 2,
-                "W-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
-        SelectionFeature solid = box(model, comp, "solid_dom", 3,
-                "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
+        SelectionFeature hole =
+                box(model, comp, "hole", 2, "-1e-6[m]", "a+1e-6[m]", "-1e-6[m]", "a+1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
+        SelectionFeature symX =
+                box(model, comp, "sym_x", 2, "-1e-6[m]", "1e-6[m]", "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
+        SelectionFeature symY =
+                box(model, comp, "sym_y", 2, "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
+        SelectionFeature load =
+                box(model, comp, "load", 2, "W-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
+        SelectionFeature solid = box(
+                model, comp, "solid_dom", 3, "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "W+1e-6[m]", "-1e-6[m]", "t+1e-6[m]");
         System.out.println("HOLE " + Arrays.toString(hole.entities()));
         System.out.println("SYM_X " + Arrays.toString(symX.entities()));
         System.out.println("SYM_Y " + Arrays.toString(symY.entities()));
@@ -84,8 +82,7 @@ public class SmPlateHoleStationary {
         model.component(comp).physics("solid").create("bl1", "BoundaryLoad", 2);
         model.component(comp).physics("solid").feature("bl1").selection().named("load");
         model.component(comp).physics("solid").feature("bl1").set("LoadType", "ForceArea");
-        model.component(comp).physics("solid").feature("bl1")
-                .set("FperArea", new String[] {"sig0", "0", "0"});
+        model.component(comp).physics("solid").feature("bl1").set("FperArea", new String[] {"sig0", "0", "0"});
         // The two symmetry rollers hold x/y translation and both rotations; suppression removes the
         // remaining z translation.
         model.component(comp).physics("solid").create("rms1", "RigidMotionSuppression", 3);
@@ -114,8 +111,7 @@ public class SmPlateHoleStationary {
         model.result().export("data1").set("data", "dset1");
         String csvOut = args.length > 1 ? args[1] : "SmPlateHoleStationary.csv";
         model.result().export("data1").set("filename", csvOut);
-        model.result().export("data1")
-                .set("expr", new String[] {"solid.sx", "solid.sy", "solid.sxy", "solid.mises"});
+        model.result().export("data1").set("expr", new String[] {"solid.sx", "solid.sy", "solid.sxy", "solid.mises"});
         model.result().export("data1").run();
         String outPath = args.length > 0 ? args[0] : "SmPlateHoleStationary.mph";
         model.save(outPath);
@@ -123,9 +119,16 @@ public class SmPlateHoleStationary {
     }
 
     /** A Box selection in the given entity dimension, bound by full containment. */
-    private static SelectionFeature box(Model model, String comp, String tag, int dim,
-                                        String xmin, String xmax, String ymin, String ymax,
-                                        String zmin, String zmax) {
+    private static SelectionFeature box(Model model,
+            String comp,
+            String tag,
+            int dim,
+            String xmin,
+            String xmax,
+            String ymin,
+            String ymax,
+            String zmin,
+            String zmax) {
         SelectionFeature sel = model.component(comp).selection().create(tag, "Box");
         sel.set("entitydim", String.valueOf(dim));
         sel.set("xmin", xmin);

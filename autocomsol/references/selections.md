@@ -69,7 +69,7 @@ the dowel-free plate edge and on the hole quadrant), `examples/analytic/EcTCylin
 (`Cylinder` shell plus cap subtraction), `examples/analytic/EmwSlabSweepFrequency.java` (plane
 pairs), `examples/analytic/TRingTransient.java` (`Ball` plus `Complement`), `ProbeSuite`
 (`selection.parameter_change`: a parameterized box still selects the rebuilt edge, the same box
-written with the old number selects nothing); COMSOL 6.2, 2026-12-04.
+written with the old number selects nothing); COMSOL 2027.0.0.305.
 
 ## Topological and set selections
 
@@ -126,7 +126,7 @@ model.component("comp1").material("mat2").selection().named("geom1_csel1_dom");
 
 - `contributeto` accepts the cumulative tag or `none`; it is set on the contributing features.
 - The cumulative node itself is object-level: `csel1` lists objects, while its dimensional
-  children `csel1.dom`, `csel1.bnd`, ... hold the entities. Bind with the component tag
+  children `csel1.dom`, `csel1.bnd`,... hold the entities. Bind with the component tag
   `geom1_csel1_dom`.
 - Query entities per object: `geom("geom1").selection("csel1.dom").objects()` and
   `entities(object)`.

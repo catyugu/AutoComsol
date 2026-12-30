@@ -10,7 +10,7 @@ Create geometry, call `geom.run()`, then derive the entities needed by physics s
 
 For each edge from `1` to `geom.getNEdges()`, call `edgeX(edge, new double[] {0.5})`. Classify the sampled midpoint by coordinate tolerance, then use the resulting edge IDs in `selection().set(...)`.
 
-- The inner sketch of a `WorkPlane` is not a finalized geometry: `plane.getVertexCoord()` and `plane.getNFaces()` throw "This sequence has no finalized geometry" before the 3D sequence is built. This 2D recipe applies to a component 2D geometry or a finalized 3D sequence, not the work-plane sketch; for a 2D `Fillet` point selection, use explicit ids or a primitive construction (see model-geometry.md). Evidence: fuse probe, COMSOL 6.2, 2026-12-04.
+- The inner sketch of a `WorkPlane` is not a finalized geometry: `plane.getVertexCoord()` and `plane.getNFaces()` throw "This sequence has no finalized geometry" before the 3D sequence is built. This 2D recipe applies to a component 2D geometry or a finalized 3D sequence, not the work-plane sketch; for a 2D `Fillet` point selection, use explicit ids or a primitive construction (see model-geometry.md). Evidence: `ProbeSuite` (`geometry.revolve`), COMSOL 2027.0.0.305.
 
 Validated square ordering happened to be left=1, bottom=2, top=3, right=4. This is evidence for `edgeX`, not a numbering convention to reuse.
 
@@ -68,4 +68,4 @@ point abort the whole classification pass.
   plane meets the curved hole rim and the free surface, the nodal stress of the adjacent
   elements is unreliable — exclude a boundary layer around that corner from the
   verification clean zone instead of judging the mesh by it (validated on
-  `SmPlateHoleStationary`, whose selections are native and no longer sampled).
+  `SmPlateHoleStationary`, whose selections are native).

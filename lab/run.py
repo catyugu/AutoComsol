@@ -53,9 +53,9 @@ ERROR_BANNER = "/*****Error********/"
 
 # Solver cores for one batch process. Cases still run one at a time: the largest
 # needs ~4 GB resident, so parallel cases would contend for memory. An explicit
-# number is mandatory because comsolbatch 6.2 turns any other value into an
-# invalid JVM option (-XX:ParallelGCThreads=<value>) and dies before writing a
-# batch log, which would surface as a misleading "export missing" failure.
+# number is mandatory: on v2027, -np auto is still turned into an invalid JVM
+# option (-XX:ParallelGCThreads=auto); the launcher hangs before writing a batch
+# log, which would surface as a misleading "export missing" failure.
 COMSOL_NP = os.environ.get("COMSOL_NP") or str(min(8, os.cpu_count() or 1))
 if not COMSOL_NP.isdigit():
     sys.exit(f"ERROR: COMSOL_NP must be a core count, got {COMSOL_NP!r}")
@@ -80,18 +80,17 @@ def compile_toolchain():
     """Return the COMSOL javac and public API jar.
 
     The bundled javac is required: a class compiled by a newer system JDK is
-    rejected by the bundled JRE ("class file version ... only recognizes up to
-    55.0"), so there is no fallback to comsolcompile.
+    rejected by the bundled JRE ("class file version 67.0 ... only recognizes
+    up to 65.0"), so there is no fallback to comsolcompile.
     """
     compile_cmd, _ = comsol_commands()
     root = compile_cmd.parents[2]
     javac = root / "java" / "win64" / "jre" / "bin" / "javac.exe"
     if not javac.exists():
         sys.exit(f"ERROR: COMSOL javac not found at {javac}")
-    plugins = javac.parents[4] / "plugins"
-    api_jar = next(iter(sorted(plugins.glob("com.comsol.api_*.jar"))), None)
+    api_jar = next(iter(sorted((root / "plugins").glob("com.comsol.api_*.jar"))), None)
     if api_jar is None:
-        sys.exit(f"ERROR: public API jar not found under {plugins}")
+        sys.exit(f"ERROR: public API jar not found under {root / 'plugins'}")
     return javac, api_jar
 
 
@@ -383,6 +382,7 @@ def probes():
         [
             str(run_dir / "thermal.csv"),
             str(run_dir / "thermal.png"),
+            str(run_dir / "axisymmetric.csv"),
         ],
         build_dir=BUILD_PROBES,
     )

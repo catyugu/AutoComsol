@@ -2,7 +2,8 @@
 
 `lab/` 只做三件事：编译 `autocomsol/references/examples/` 里的 Java 参考，用
 `comsolbatch` 跑通，再用 `verification/` 里的脚本独立复核数值。它不保存案例源码的
-第二份副本，也不是发布物的一部分。
+第二份副本，也不是发布物的一部分。`lab/` 与 `sweep` 不依赖 COMSOL MCP Server；官方 MCP
+的连接、工具和 Java shell 验证见 `autocomsol/references/mcp.md`。
 
 ## 目录
 
@@ -59,19 +60,17 @@ uv run ruff check .           # 静态检查
   （中文全角标点被判成 ASCII 同形字）。
 - `scratch/`、`runs/`、`build/` 不在检查范围内。
 
-## 本机环境（COMSOL 6.2）
+## 本机环境（COMSOL v2027）
 
-- `comsolcompile` / `comsolbatch` 位于 `D:\Program Files\COMSOL\COMSOL62\Multiphysics\bin\win64`，
-  已在 PATH 中；也可用 `COMSOL_COMPILE` / `COMSOL_BATCH` 指定。
-- 编译必须用 COMSOL 自带 javac（`<root>/java/win64/jre/bin/javac.exe`）：系统 JDK 23 产出的
-  class 版本 67 会被内置 JRE 11 拒绝（"only recognizes up to 55.0"）。
-- `-np` 必须是显式核数，默认 `min(8, 物理核数)`，可用 `COMSOL_NP` 覆盖。`-np auto`
-  在 6.2 上会变成非法 JVM 选项，启动即失败且不写 batch log。
-- 小案例多核反而略慢；最大案例（`EcTSmCubeTransient`）在 8 核约 290 s，这是它被标成
-  `heavy` 的原因。
-- `comsolbatch.ini` 固定 `-Xmx2g`，三场耦合的重型案例可能 LU 分解 OOM；这类案例
-  不进日常回归。
-- 案例之间串行，单案例内部并行：最大案例峰值内存约 4 GB。
+- `comsolcompile` / `comsolbatch` 位于 COMSOL v2027 的 `bin/win64`，已在 PATH 中；也可用
+  `COMSOL_COMPILE` / `COMSOL_BATCH` 指定。
+- 编译必须用 COMSOL 自带 javac（`<root>/java/win64/jre/bin/javac.exe`）：v2027 内置 JRE 21，
+  系统 JDK 23 产出的 class 版本 67 会被拒绝（"only recognizes up to 65.0"）。
+- `-np` 必须是显式核数，默认 `min(8, os.cpu_count())`，可用 `COMSOL_NP` 覆盖。`-np auto`
+  在 v2027 上仍会变成非法 JVM 选项 `-XX:ParallelGCThreads=auto`，启动失败且不写 batch log。
+- `comsolbatch.ini` 固定 `-Xmx2g`；三场耦合的重型案例在 LU 分解时可能触及内存上限。
+- 重型案例 `EcTSmCubeTransient` 的 `SolidMechanics` 必须设 `StructuralTransientBehavior=Quasistatic`；v2027 默认 `IncludeInertia` 会解析弹性波，使自适应步长极小，并在约 54 s 触发 PARDISO 迭代细化报错。设置后默认 Segregated 求解器下，0..500 s 单区间 8 项检查 PASS（约 113 s，level-4 网格）。不要用新的 Direct 节点替换生成的 `d1`/`d2`：生成的节点是 PARDISO，新节点默认是 MUMPS，替换会改变求解器后端并显著变慢。常规 `sweep` 仍跳过重型案例。
+- 案例之间串行，单案例内部并行。
 
 ## 探针
 
@@ -80,5 +79,5 @@ uv run ruff check .           # 静态检查
 万级自由度的小模型，并且一个模型同时回答多个问题：3D 导热块同时给出命名边界选择、
 对流环境温度、原生边界平均、体平均与积分、点值以及 `Data`/`Image` 导出。
 
-探针结论写进对应的 `autocomsol/references/*.md`，并在条目末尾标注证据（探针名 + 日期），
-不留单独台账。`ProbeSuite` 每行输出单次耗时，便于发现变慢的探针。
+探针结论写进对应的 `autocomsol/references/*.md`，并在条目末尾标注证据（探针名 + COMSOL
+版本），不留单独台账。`ProbeSuite` 每行输出单次耗时，便于发现变慢的探针。

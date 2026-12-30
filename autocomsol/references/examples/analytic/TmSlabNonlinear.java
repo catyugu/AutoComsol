@@ -35,8 +35,7 @@ public class TmSlabNonlinear {
         model.component(comp).geom().create("geom1", 3);
         model.component(comp).geom("geom1").create("blk1", "Block");
         model.component(comp).geom("geom1").feature("blk1").set("size", new String[] {"L", "L", "L"});
-        model.component(comp).geom("geom1").feature("blk1")
-                .set("pos", new String[] {"-L/2", "-L/2", "-L/2"});
+        model.component(comp).geom("geom1").feature("blk1").set("pos", new String[] {"-L/2", "-L/2", "-L/2"});
         model.component(comp).geom("geom1").run();
 
         SelectionFeature xMinus = faceAtX(model, comp, "x_minus", "-L/2");
@@ -45,8 +44,7 @@ public class TmSlabNonlinear {
         System.out.println("X_PLUS=" + Arrays.toString(xPlus.entities()));
 
         model.component(comp).material().create("mat1", "Common");
-        model.component(comp).material("mat1").propertyGroup("def")
-                .set("thermalconductivity", "k0*(1+beta*(T-Tref))");
+        model.component(comp).material("mat1").propertyGroup("def").set("thermalconductivity", "k0*(1+beta*(T-Tref))");
 
         model.component(comp).physics().create("ht", "HeatTransfer", "geom1");
 

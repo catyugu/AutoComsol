@@ -14,7 +14,7 @@ t_ring_transient.py — 实验 T2: 2D 圆环瞬态传热(对流 BC) 验证
           Robin 外壁: -k·U_n'(b) = h·U_n(b) → 求 λ_n
   系数:   c_n = ∫ r·w0·U_n dr / ∫ r·U_n² dr,  w0(r)=Tinf-T_s(r)
   注意:   U'(r) = λ[Y0(λa)J1(λr) - J0(λa)Y1(λr)] (J0'=-λJ1, Y0'=-λY1),
-          导数符号错误会导致本征值错误(旧值 λ0=1.33 → 修正后 λ0=5.66)。
+          导数符号错误会导致本征值错误。
 
 CSV 列结构 (COMSOL 瞬态 Data 导出):
   % X,Y,T (K) @ t=0,T (K) @ t=100,T (K) @ t=200,...

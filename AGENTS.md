@@ -3,19 +3,21 @@
 ## 项目定位
 
 AutoComsol 不是仿真软件，也不是 COMSOL 的二次封装，而是一个让 Agent 正确、高效使用 COMSOL
-原生 Java API 的知识库。核心资产是经过本机验证、可迁移的建模知识；Java 案例是知识的证据和
-组合演示。
+原生能力的知识库。核心资产是经过本机验证、可迁移的建模知识；Java 案例是知识的证据和
+组合演示。交互路径使用 COMSOL 官方 MCP Server，离线路径使用原生 Java API；两者共用同一套
+模型 API 知识。
 
 ## 目录
 
 - `autocomsol/` — 发布物：`SKILL.md` 与按 COMSOL 功能层次组织的 `references/`。
-- `lab/` — 本地验证：编译 `references/examples/`、跑 `comsolbatch`、独立复核数值。
+- `lab/` — 本地验证：编译 `references/examples/`、跑 `comsolbatch`、独立复核数值、运行 API
+  契约探针。
 - `playground/` — 尚未定型的实验；不稳定之前不进仓库。
 
 ## 单一事实源
 
 - 一条知识只写一处：API 用法进 `references/` 的主题文件，案例只演示组合。
-- 每条知识写清语义、最小用法、非显然的约束和验证证据（探针或案例 + 日期 + COMSOL 版本）。
+- 每条知识写清语义、最小用法、非显然的约束和验证证据（探针或案例 + COMSOL 版本）。
   简单 API 用表格式条目承载；只有复杂或易错的能力才展开成完整小节。
 - 案例源码只在 `autocomsol/references/examples/` 存在一份；`lab/` 直接编译它。
 - 案例清单的唯一来源是 `lab/cases.py`。
@@ -46,8 +48,14 @@ AutoComsol 不是仿真软件，也不是 COMSOL 的二次封装，而是一个�
 - COMSOL 在 Java 异常后仍返回 0，只在 batch log 里写 `/*****Error********/`；判 PASS 必须扫
   这个条目，不能只看退出码。
 - 重型集成案例在 `lab/cases.py` 里标 `heavy`，默认 sweep 跳过；`sweep --all` 覆盖全部。
+- 目标 COMSOL 版本是 v2027（当前本机 2027.0.0.305）。文档只记录已在本机 v2027 验证的结论；
+  新的 API 先探针再入库。
+- MCP 是官方 Server 的使用路径，不新增 MCP 客户端、自身 MCP Server 或对 COMSOL 的封装；
+  `lab/` 和 `sweep` 不依赖 MCP。交互与批处理的对比见 `autocomsol/references/mcp.md`。
 
 ## 文档
 
 - 面向 Agent 的 `references/` 用英文；项目维护说明用中文。
 - Markdown 代码块标注语言。
+- 证据写清方法和精确 COMSOL 版本；API 来源、配置正确性、行为正确性和数值正确性分开
+  表述（见 `autocomsol/references/api-evidence.md` 与 `verification.md`）。

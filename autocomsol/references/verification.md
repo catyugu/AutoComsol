@@ -1,188 +1,270 @@
 # Verification levels and independent checks
 
-Match the check to the claim, and make the check independent of the model that produced the number.
+Match the check to the claim, and make the check independent of the model that
+produced the number. A clean batch log proves that COMSOL ran; it does not
+prove that the model is right.
 
-## Choose the level proportional to the claim
+## A clean solve is not a correct model
 
-Five levels cover everything from an API string to a coupled model; each answers a different question and costs more than the one before it.
+A zero exit code and a plausible field do not prove the model. These failure
+modes all solve cleanly and often raise no warning:
 
-| Level            | Question answered                                                     | Cost                        | Artefact                                          |
-| ---------------- | --------------------------------------------------------------------- | --------------------------- | ------------------------------------------------- |
-| compile          | does the source compile against the real API                          | seconds                     | `<Class>.class`, javac exit code                  |
-| API contract     | does the string or key exist, what is its type, default, legal values | one probe process           | `hasProperty`, `properties()`, `getString` output |
-| model structure  | did geometry, mesh, and selection produce the intended entities       | one probe or a geometry run | entity counts, `.mphtxt`, named-selection sizes   |
-| small solve      | does this API choice change the solution in the intended direction    | minutes                     | a minimal analytic model, one exported scalar     |
-| full integration | is the composed model right within tolerance                          | minutes to hours            | the case CSV and its verification script          |
+- a default enum: a voltage terminal without an explicit
+  `TerminalType="Voltage"` defaults to the charge type and returns a trivial
+  field;
+- a legal but inert property: a key that `hasProperty` lists and `set` accepts
+  can still be ignored by the solver;
+- a partial selection: a boolean splits a boundary into patches, and a feature
+  covering one patch is off by roughly half;
+- a silent no-op: a mesh export on a model with no solved dataset writes no
+  file and raises nothing;
+- a dataset or unit mismatch: a 3D field read through a 2D dataset, a stress in
+  Pa compared with a threshold in MPa, or a temperature in K reported as C;
+- a solver default that changed between versions: the model still converges,
+  with a different discretization or result.
 
-- A claim about an API string needs contract plus a small solve, never the full case; a claim about the composed model needs the full case.
-- `ProbeSuite` establishes the `order_*` contract, while `SmPlateHoleStationary` shows the numerical effect of one order choice.
-- Define the acceptance threshold while designing the model, before the first batch run.
-- Running a level above what the claim needs adds wall time, not evidence.
+Detect these with the checks below, not with the exit code. The batch gate in
+`execution.md` only proves that the expected files exist and the log is clean.
 
-Evidence: `ProbeSuite` (`physics.shape_order`), `SmPlateHoleStationary` (Kt 3.08 at quadratic versus 1.68 at first order); COMSOL 6.2.
+## Evidence levels: existence, configuration, behavior, numerics
+
+Keep the four levels separate (their full definition is in `api-evidence.md`).
+
+| Level           | Claim                                                               | Test                                                           |
+| --------------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| A existence     | the class, feature type, property, or enum exists                   | `ModelApiHelper`, `hasProperty`, `getAllowedPropertyValues`    |
+| B configuration | the value was stored and the selection bound the intended entities  | `getString`, `selection().entities()`, tag and count checks    |
+| C behavior      | changing the setting changes the solution in the intended direction | a minimal model or a controlled two-configuration experiment   |
+| D numerical     | the result matches an independent reference or a converged limit    | analytic solution, conservation, mesh and time-step refinement |
+
+A successful `set` is B, not C. A converged solve is not D. State the level of
+the claim and the level of the evidence when reporting a result.
+
+Evidence: `ProbeSuite` (`physics.shape_order`, contract for every interface
+family), `SmPlateHoleStationary` (a numeric effect of the order and the mesh);
+v2027 regression; COMSOL 2027.0.0.305.
 
 ## Analytic versus physical tier
 
-A case is analytic when an independent closed-form solution exists, and physical when acceptance has to rest on reasonableness instead.
+A case is analytic when an independent closed-form solution exists, and
+physical when acceptance has to rest on reasonableness instead.
 
 | Tier     | Reference solution                                                                        | Acceptance                                                                                               | Directory            |
 | -------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------- |
 | analytic | closed-form field, Bessel or Fourier series, variable transform, Fabry-Pérot S-parameters | pointwise or shape comparison at a stated tolerance                                                      | `examples/analytic/` |
 | physical | none (complex geometry, or a build baseline)                                              | imposed boundary values, field ranges, symmetry, conservation, constitutive identities, mesh convergence | `examples/physical/` |
 
-- Prefer the analytic tier whenever a solution is available; the physical tier is the fallback, not the default.
-- A new case with only a plausible-looking field belongs in `physical`, and its acceptance list must still be written down.
-- The tier is recorded once, in the case registry, and decides which verification script runs.
+- Prefer the analytic tier whenever a solution is available; the physical tier
+  is the fallback, not the default.
+- A new case with only a plausible-looking field belongs in `physical`, and its
+  acceptance list must still be written down.
+- The tier is recorded once, in the case registry, and decides which
+  verification script runs.
 
-Evidence: the analytic and physical tiers as exercised by `EcSquareStationary` and `EcTSmBusbarStationary`; COMSOL 6.2.
+Evidence: the analytic and physical tiers as exercised by
+`EcSquareStationary` and `EcTSmBusbarStationary`; COMSOL 2027.0.0.305.
 
 ## Independent-check strategies
 
-Use the strongest available reference first, and add the cheaper invariants even when an analytic comparison exists.
+Use the strongest available reference first, and add the cheaper invariants even
+when an analytic comparison exists.
 
 ```python
 headers, rows = load_csv(csv_path)
 arr = np.array(rows, dtype=float)
 r = np.hypot(arr[:, 0], arr[:, 1])
-mid = np.abs(arr[:, 2]) < 0.02                 # mid-plane samples only
+mid = np.abs(arr[:, 2]) < 0.02 # mid-plane samples only
 dev = np.abs(arr[mid, 4] - analytic_T(r[mid]))
 checks.append(check("T_core_profile", dev.max() < 3.0, round(dev.max(), 3), "< 3 K", "K"))
 ```
 
-- Compare against an analytical solution when geometry and boundary conditions allow it.
+- Compare against an analytical solution when geometry and boundary conditions
+  allow it.
 - Check imposed boundary values and physically valid ranges.
 - Check symmetry, conservation, and constitutive identities.
 - For discretization-sensitive results, compare two meshes instead of one.
-- The exported CSV is the check's input, so export the coordinates and fields the comparison needs.
-- The report gate is stricter than the checks: it returns PASS only when the CSV is non-empty, contains no NaN or Inf, and every check is true.
+- The exported CSV is the check's input, so export the coordinates and fields
+  the comparison needs.
+- The report gate is stricter than the checks: it returns PASS only when the
+  CSV is non-empty, contains no NaN or Inf, and every check is true.
+- Check the units of the exported column and of the threshold. A denominator is
+  part of the threshold: state whether a tolerance is relative to the peak
+  rise, the local rise, or a fixed value.
 
-Evidence: `EcTCylinderStationary` (mid-plane profile and report gate), `SmPlateHoleStationary`; COMSOL 6.2.
+Evidence: `EcTCylinderStationary` (mid-plane profiles and report gate),
+`SmPlateHoleStationary`; COMSOL 2027.0.0.305.
 
-## Clean-zone pointwise comparison
+## Clean-zone sampling and singularities
 
-Compare the analytic profile only where its premises hold, and exclude the boundary layers by name in the script.
+Compare the analytic profile only where its premises hold, and exclude the
+boundary layers by name in the script.
 
-```python
-sigma_inf = 1e6                                    # Pa, far-field stress
-x, y, sxy = arr[:, 0], arr[:, 1], arr[:, 5] / sigma_inf
-a = 0.05                                           # hole radius
-clean = (np.abs(y) < 0.02 * a) & (x > 0.08) & (x < 0.45)
-rel = np.abs(sxy[clean])
-checks.append(check("sym_xy0", rel.max() <= 0.05, round(rel.max(), 4), "<= 0.05", ""))
-```
-
-- Saint-Venant end effects, hole-edge singularities, and load-edge corners are excluded before the comparison, not tolerated afterwards.
-- The excluded band is chosen from where the premise holds; widening it until the check passes is a threshold relaxation in disguise.
-- On `SmPlateHoleStationary` the clean zone is `x` from 0.08 to 0.45: below 0.08 the roller meets the curved hole rim, above 0.45 the load edge meets the symmetry line.
+- Saint-Venant end effects, hole-edge singularities, and load-edge corners are
+  excluded before the comparison, not tolerated afterwards.
+- The excluded band is chosen from where the premise holds; widening it until
+  the check passes is a threshold relaxation in disguise.
+- On `SmPlateHoleStationary` the clean zone is `x` from 0.08 to 0.45, and the
+  hole-rim samples are restricted to the mid-quarter of the plate thickness
+  (`|z - t/2| < t/4`). The hole wall meets the free top and bottom surfaces at a
+  corner; the nodal stress there is not the through-thickness stress
+  concentration. On v2027 the base mesh read 2.88 in the mid-thickness band and
+  a refined mesh read 2.86, while a single near-surface node read up to 3.68 on
+  the base mesh and 3.23 on the refined mesh. Excluding that layer is a
+  premise, not a tolerance change.
 - Report the number of clean-zone samples; a zone with ten points proves little.
-- State the denominator of a temperature tolerance. "10% or 5 K, whichever is larger" can mean 10%
-  of the peak rise or of each local rise; the readings diverge where the field is nearly flat. On
-  the fuse, 10% of the 1D peak rise allowed 8.49 K and passed at 6.61 K, while the strictest
-  per-sample local ratio was 1.09. Gate on one reading and report the other.
+- A pointwise peak at a boundary is mesh-dependent. Prefer an interior clean
+  zone or a native `Maximum` on the intended entity, and report which one was
+  used.
 
-Evidence: `SmPlateHoleStationary`; fuse probe (peak-rise versus local-rise tolerance); COMSOL 6.2.
+Evidence: `SmPlateHoleStationary` (v2027 base 13,803 elements and refined
+27,447 elements, mid-thickness Kt 2.88 and 2.86; near-surface outliers 3.68 and
+3.23); COMSOL 2027.0.0.305.
 
-## Shape-ratio fits with a fitted base value
+## Conservation, reaction balance, and units
 
-Fit the amplitude from the finite-element solution and compare only the profile shape, so a base-temperature error cannot masquerade as a shape error.
+- Close an energy balance with native integrals: a wall convective loss is
+  `intop_wall(h_conv*(T-T_amb))`; compare it with the Joule input
+  `intop_domain(ec.Qrh)` or with the imposed flux. The two expressions must use
+  the same dataset and the same entity dimension.
+- Check a force balance locally or globally. A `Fixed` constraint can be
+  enforced by elimination, so a reaction variable can read zero there; use the
+  stress integral over the constrained face when the variable is eliminated.
+  In `EcTSmBusbarStationary`, `intop(solid.RFx)` read zero on the fixed faces
+  while `intop(solid.sx)` over the same faces gave the reaction.
+- Use the unit of the exported column in the comparison. `solid.sx` is in Pa,
+  `T` is in K in the saved database, and a parameter `1[m]` is not a bare 1.
+- A linear elastic stress above yield is an upper bound, not a design stress.
+  Check the constitutive range before presenting a peak; the one-way field can
+  remain valid while the stress is only elastic.
+- Do not compare a quadrature `Maximum` with a vertex `Data` export and call the
+  difference a modeling error. They sample different locations; use one route
+  consistently.
 
-```python
-theta = T - t_inf
-root = (z >= base_z) & (z < base_z + 1e-3)
-theta_b = float(np.mean(theta[root]))          # fitted, not hardcoded
-clean = (z >= base_z + 3 * thickness) & (z <= base_z + fin_h - 5 * thickness)
-ratio_fe = theta[clean] / theta_b
-ratio_an = cosh_ratio(z[clean] - base_z)
-rel = np.abs(ratio_fe - ratio_an) / ratio_an
-```
+Evidence: `EcTCylinderStationary`, `EcTSmBusbarStationary`, and `SmPlateHoleStationary` (v2027),
+`ProbeSuite` `thermal.native_results` (volume average 348.15 K, integral
+0.34815 K\*m^3, centre point 348.15 K on a linear field); COMSOL 2027.0.0.305.
 
-- Bound the fitted base value as well: it must land inside 0.95-1.05 of the imposed temperature rise, otherwise the fit is absorbing a boundary error.
-- Fit only the amplitude; a shifted or scaled analytic profile is no longer the analytic profile.
-- Design the case so the premise holds: low Biot number across the fin, and `mL` between 1 and 2 so the fin cools without over-cooling.
-- Explicit downgrade trigger: if the shape mismatch exceeds about 15% even after the low-Bi design, the case moves to the physical tier with imposed-boundary, monotonicity, and range checks only.
+## Mesh and time-step convergence
 
-Evidence: an isolated-fin cosh profile measured on 6.2, 2026-12-04 (8% clean-zone tolerance).
+- Compare at least two meshes for a discretization-sensitive claim. On the
+  plate, the mid-thickness clean zone changed from 2.88 to 2.86 when the hole
+  wall was refined from 2.5 mm to 1.25 mm; that is the evidence that the
+  clean-zone value is usable, not just one mesh passing.
+- A stress peak at a hole or a re-entrant corner is singular or nearly
+  singular. A pointwise peak converges slowly; a clean-zone value or a
+  resultant force is the better acceptance quantity.
+- For a transient problem, check the time-step list and the stored time values.
+  A too-coarse output list can allow a large time-stepping error even when the
+  solver's internal error control is active.
+- Raising the element order and shrinking the mesh are both budget decisions.
+  The degree of freedom count is what the solver pays for; a coarse quadratic
+  mesh can be more accurate than a fine linear one for a smooth field.
+- Do not change the mesh only until the check passes; report the two mesh
+  results and the trend.
 
-## Degenerate-pair eigenvalue checks
+Evidence: `SmPlateHoleStationary` (base and refined meshes), `ProbeSuite`
+(`mesh.named_size`, `physics.shape_order`), `EcTSmCubeTransient` (time list);
+COMSOL 2027.0.0.305.
 
-For a square-section cantilever, assert the two lowest eigenfrequencies equal the analytic fundamental and identify each mode's bending axis from the exported field.
+## Eigenvalues and mode identification
 
-```python
-freqs = np.sort(np.array([row[1] for row in rows]))
-for i, label in [(0, "f1_deg1"), (1, "f1_deg2")]:
-    f = float(freqs[i])
-    checks.append(check(label, 0.92 * F1 <= f <= 1.08 * F1, round(f, 2), "within 8% of f1", "Hz"))
-tip = modes[modes[:, 0] > L - 0.1]
-axes = ["y" if np.abs(tip[:, 3 + m * 3 + 1]).mean() > np.abs(tip[:, 3 + m * 3 + 2]).mean() else "z"
-        for m in range(2)]
-checks.append(check("shape_identified", axes[0] != axes[1], axes, "orthogonal bending pair", ""))
-```
+- Sort eigenvalues by frequency before comparing with an analytic sequence;
+  solver ordering is not guaranteed.
+- Identify a mode by its shape (dominant displacement component on a tip or
+  surface), not by its index. A degenerate bending pair has the same analytic
+  frequency and two orthogonal shapes; assert both frequencies against the
+  same analytic value and check that the two shapes are different.
+- Report the count requested (`neigs`) and the count returned. A mode near a
+  boundary or a poorly resolved mesh can be spurious.
+- On `SmCantileverEigenfrequency` the first bending pair is checked at the
+  analytic 36.19 Hz; the next pair is checked in a wider band.
 
-- Assert both lowest frequencies against the same analytic `f1`; that is the degenerate pair, and it does not depend on solver ordering.
-- Classify the mode by its dominant displacement component in the exported modes file, never by mode index.
-- The next pair is checked in a wider band (0.85-1.15 of `f2`) and reported separately, because it needs mesh resolution.
-- On `SmCantileverEigenfrequency` the analytic values are 36.19 Hz and 226.7 Hz, ratio 6.267, following Euler-Bernoulli `f_n`.
+Evidence: `SmCantileverEigenfrequency`; COMSOL 2027.0.0.305.
 
-Evidence: `SmCantileverEigenfrequency`; COMSOL 6.2.
+## Coupling direction and feedback
 
-## Test the premise, not the threshold
+- `ElectromagneticHeating` is one-way: it transfers the resistive loss
+  `ec.Qrh` into the heat equation. It does not feed temperature back into the
+  electrical conductivity. A temperature-dependent conductivity is a two-way
+  coupling only if that property expression references `T` and the study is
+  solved with the appropriate coupled material model.
+- `ThermalExpansion` transfers the temperature field from heat transfer into
+  the structural material; it is not a feedback into the thermal solve.
+- Check whether the claim is one-way or two-way, and whether the material
+  property actually closes the loop. A converged one-way solve does not prove
+  the two-way behavior.
+- A multiphysics node with no domain selection may cover no domain and silently
+  produce zero coupling. Check the interface endpoints and the node's selection
+  before blaming the solver.
 
-When a check lands near its tolerance, measure the premise the analytic solution assumes before relaxing anything.
+Evidence: `EcTCylinderStationary` and `EcTSmCubeTransient` (`emh1`, `te1`);
+`EcTSmBusbarStationary` (named selection); COMSOL 2027.0.0.305.
 
-- On `EcTCylinderStationary` the mid-plane profile missed by 3.08 K at `L = 1 m` only because the end-face cooling premise did not hold; the same check at `L = 2 m` reads 0.27 K against a 3 K threshold, a tenfold margin.
-- The earlier pass had been two errors cancelling: a 0.15 K ambient offset against a 3.1 K end-face deficit. That is exactly the state a threshold must not accept.
-- Lengthening the domain, lowering the Biot number, or moving the clean zone changes the premise; changing the threshold hides it.
-- Record the measured premise value next to the check so a later run can tell which side of the tolerance it sits on.
+## Dataset and sweep indexing
 
-Evidence: `EcTCylinderStationary` (`r2 = 0.3 m`, `L` changed from 1 m to 2 m), COMSOL 6.2.
+- Bind every plot group, numerical evaluation, and export to an explicit
+  dataset tag (`dset1` for the first solved study). A 2D plot group needs a 2D
+  dataset; do not bind it to a 3D dataset.
+- A parametric or frequency sweep stores one solution per parameter value in
+  the same dataset. Read the parameter values (`freq`, `t`, or the sweep
+  parameter) from the evaluation, not from the row order of the CSV.
+- `Data` export repeats the vertex block for each stored solution; a long-format
+  `Plot` export stacks one block per expression. Parse by the header, not by a
+  fixed line count.
+- `EvalGlobal.getReal()` is expression-major: one row per expression, one
+  column per evaluation point. A transient run has one column per stored time.
+- A point value needs a `CutPoint3D` dataset; `EvalPoint` reads its location
+  from the dataset it is bound to.
+- Check that the dataset you evaluate is the one the study produced after the
+  current parameter change, not a cached solution from before the change.
 
-## Volume averages are not arithmetic node means
+Evidence: `EmwSlabSweepFrequency` (frequency sweep), `EcTSmCubeTransient`
+(transient averages), `SmCantileverEigenfrequency` (mode index), `ProbeSuite`
+(`thermal.native_results`, `CutPoint3D`); COMSOL 2027.0.0.305.
 
-The arithmetic mean of sampled field values is not a volume average, and the difference is first order on a non-uniform mesh.
+## Diagnosis order after a wrong or failed result
 
-```text
-(1/N) * sum(T_i)  !=  (1/|V|) * integral_V T dV
-```
+1. Re-read the acceptance criterion and the analytic premise; is the tolerance
+   or the reference valid for this geometry?
+2. Check the compile/API layer: the class, feature type, property key, and
+   enum were actually accepted.
+3. Check geometry and selections: entity counts, dimension, and the selection
+   the feature actually resolves to.
+4. Check materials and physics: property keys, units, boundary conditions, and
+   reference values.
+5. Check mesh and study: element count, element order, time or frequency list,
+   and the study type.
+6. Check the solver log: convergence, matrix, memory, and the error banner.
+7. Check the dataset and export: correct dataset, correct expression, correct
+   units, and the current run's files.
+8. Only then change a threshold, and only with a mathematical or convergence
+   argument recorded in the case.
 
-- Get the average from a coupling operator evaluated by `EvalGlobal` (see results.md), not from an arithmetic mean over exported nodes and not from an `AvVolume` node, which returns zeros in batch.
-- An element-volume-weighted sum over the exported mesh is the offline fallback; it needs the element volumes, which a node-wise `Data` export does not carry.
-- The difference does not vanish under refinement while the mesh stays non-uniform, so more elements do not rescue a plain mean.
-- Reserve plain means for quantities that are constant by construction: an imposed Dirichlet value, or a boundary flux that is uniform by symmetry.
-- A face mean over nodes is legitimate when symmetry makes the face value uniform; that reason, not the fact that a face is a surface, is what licenses it. Even then the native boundary average is cheaper to defend.
-- Compare each native average against the analytic value, not against another native output. A check such as `sigma_x = -E alpha (<T> - Tref)` reads both numbers from COMSOL, so a degenerate solution with zero stress and the initial temperature satisfies it; on `EcTSmCubeTransient` the analytic mean temperature is a one-line Fourier-series term.
+Do not hide a failure by changing the design premise, using a different
+boundary condition, or discarding an unconverged parameter point.
 
-Evidence: `EcTSmCubeTransient` (native volume averages checked against the analytic mean for `sigma_x = -E alpha (<T> - Tref)`; the degenerate zero-stress case fails both the mean-temperature and stress checks), `ProbeSuite` (`thermal.native_results`: volume average 348.15 K, integral 0.34815 K\*m^3); COMSOL 6.2, 2026-12-04.
+## Do not silently change the physics to get a pass
 
-## Export deliberately
+The following are forbidden unless the user asked for them and the change is
+reported:
 
-Export the values the check will consume, at the entity dimension and dataset where they are defined.
+- changing boundary conditions or adding extra constraints;
+- changing material properties;
+- dropping a non-converged parameter point;
+- ignoring a failed time step;
+- relaxing a user-specified accuracy requirement;
+- changing a transient problem into a steady one;
+- changing a dynamic problem into a quasi-static one;
+- linearizing a nonlinear problem;
+- replacing the delivered model with an unstated simplification.
 
-```java
-model.result().export().create("data1", "Data");
-model.result().export("data1").set("data", "dset1");
-model.result().export("data1").set("expr", new String[] {"T"});
-model.result().export("data1").set("filename", csv);
-model.result().export("data1").run();
-```
+A simplification is allowed as a diagnostic tool, but it must be labelled as a
+diagnostic model and kept separate from the delivered model.
 
-- Export values valid for the selected dataset and entity dimension; do not use a global evaluation for a domain-only expression.
-- Save enough coordinates, time values, domain identifiers, and fields to reproduce the check offline.
-- A `Data` export writes one row per mesh **vertex**, with the coordinate columns (`x,y` or `X,Y`; the case varies, so parse case-insensitively) then one column per expression; a vertex CSV can miss a quadrature peak. `EvalGlobal.getReal()` is expression-major (one row per expression), a different layout.
-- A derived value that builds and serializes can still return zeros in batch; use a coupling operator when the check needs an integral or an average.
+## Report the result honestly
 
-Evidence: `EcTSmCubeTransient`, `EmwSlabSweepFrequency`; fuse probe (`Data` vertex peak below the
-`Maximum` quadrature peak); COMSOL 6.2.
-
-## A clean solve can still be a wrong model
-
-A zero exit code and a plausible field do not prove the model; the failure modes below all solve cleanly and raise no warning.
-
-- A default enum: a voltage terminal without an explicit `TerminalType="Voltage"` defaults to charge type and returns a trivial field.
-- A legal but inert property: a convective `HeatFluxBoundary` accepts an ambient temperature that never enters the flux.
-- A partial selection: a boolean splits a boundary into patches, and a feature covering one patch is off by roughly half with no error from COMSOL.
-- A silent no-op: a mesh export on a model with no solved dataset raises nothing and writes no file.
-- Detect these with independent numerical checks at the level the claim needs; the batch gate in `execution.md` only proves the files exist and the log is clean.
-- A constitutive range: a linear elastic stress above yield is an upper bound, not a design stress. On the fuse the peak von Mises was 751 MPa against a 300-400 MPa yield; the one-way temperature and electric fields remain valid, but the stress must be reported as elastic-only. Check the peak against yield before presenting it.
-
-Evidence: `EcSquareStationary`, the `HeatFluxBoundary` probe, `SmPlateHoleStationary`; fuse probe
-(751 MPa peak versus 300-400 MPa yield); COMSOL 6.2.
+Report the model version and build, the execution path, the solved quantity,
+the independent reference, the measured error, and the verification level.
+State explicitly when a case was skipped, a heavy run was not executed, or a
+capability was blocked. Do not report BLOCKED, SKIPPED, or a partial run as
+PASS.

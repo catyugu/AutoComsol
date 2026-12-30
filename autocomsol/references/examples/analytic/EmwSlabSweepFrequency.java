@@ -60,12 +60,10 @@ public class EmwSlabSweepFrequency {
         SelectionFeature yPair = union(model, comp, "y_pair", "y_min", "y_max");
         System.out.println("PORT_BOTTOM " + Arrays.toString(portBottom.entities()));
         System.out.println("PORT_TOP " + Arrays.toString(portTop.entities()));
-        System.out.println("X_MIN " + Arrays.toString(xMin.entities())
-                + " X_MAX " + Arrays.toString(xMax.entities()));
-        System.out.println("Y_MIN " + Arrays.toString(yMin.entities())
-                + " Y_MAX " + Arrays.toString(yMax.entities()));
-        System.out.println("SLAB_DOMAINS "
-                + Arrays.toString(model.component(comp).selection("geom1_blk_slab_dom").entities()));
+        System.out.println("X_MIN " + Arrays.toString(xMin.entities()) + " X_MAX " + Arrays.toString(xMax.entities()));
+        System.out.println("Y_MIN " + Arrays.toString(yMin.entities()) + " Y_MAX " + Arrays.toString(yMax.entities()));
+        System.out.println(
+                "SLAB_DOMAINS " + Arrays.toString(model.component(comp).selection("geom1_blk_slab_dom").entities()));
 
         SelectionFeature air = model.component(comp).selection().create("air", "Complement");
         air.set("entitydim", "3");
@@ -89,8 +87,7 @@ public class EmwSlabSweepFrequency {
         setIndexMaterial(model, comp, "mat_slab", "Slab", "geom1_blk_slab_dom", "n_slab");
 
         model.component(comp).physics().create("emw", "ElectromagneticWaves", "geom1");
-        model.component(comp).physics("emw").feature("wee1")
-                .set("DisplacementFieldModel", "RefractiveIndex");
+        model.component(comp).physics("emw").feature("wee1").set("DisplacementFieldModel", "RefractiveIndex");
         setPeriodicPort(model, comp, "port1", 1, "port_bottom", true);
         setPeriodicPort(model, comp, "port2", 2, "port_top", false);
         setFloquetPeriodic(model, comp, "pc1", "x_pair");
@@ -192,27 +189,24 @@ public class EmwSlabSweepFrequency {
     }
 
     /** Writes a refractive-index material on a domain selection. */
-    private static void setIndexMaterial(Model model, String comp, String tag, String name,
-            String domainSelection, String n) {
+    private static void setIndexMaterial(
+            Model model, String comp, String tag, String name, String domainSelection, String n) {
         model.component(comp).material().create(tag, "Common");
         Material mat = model.component(comp).material(tag);
         mat.label(name);
         mat.selection().named(domainSelection);
         mat.materialModel().create("RefractiveIndex", "RefractiveIndex");
-        mat.propertyGroup("RefractiveIndex")
-                .set("n", new String[] {n, "0", "0", "0", n, "0", "0", "0", n});
+        mat.propertyGroup("RefractiveIndex").set("n", new String[] {n, "0", "0", "0", n, "0", "0", "0", n});
     }
 
     /** Creates a periodic port bound to a named face selection. */
-    private static void setPeriodicPort(Model model, String comp, String tag, int name,
-            String face, boolean excite) {
+    private static void setPeriodicPort(Model model, String comp, String tag, int name, String face, boolean excite) {
         model.component(comp).physics("emw").create(tag, "Port", 2);
         model.component(comp).physics("emw").feature(tag).selection().named(face);
         model.component(comp).physics("emw").feature(tag).set("PortName", String.valueOf(name));
         model.component(comp).physics("emw").feature(tag).set("PortExcitation", excite ? "on" : "off");
         model.component(comp).physics("emw").feature(tag).set("PortType", "Periodic");
-        model.component(comp).physics("emw").feature(tag)
-                .set("Eampl", new String[][] {{"0"}, {"1"}, {"0"}});
+        model.component(comp).physics("emw").feature(tag).set("Eampl", new String[][] {{"0"}, {"1"}, {"0"}});
         model.component(comp).physics("emw").feature(tag).set(
                 "n", new String[] {"n_air", "0", "0", "0", "n_air", "0", "0", "0", "n_air"});
         model.component(comp).physics("emw").feature(tag).set("alpha1_inc", "alpha");
@@ -224,7 +218,6 @@ public class EmwSlabSweepFrequency {
         model.component(comp).physics("emw").create(tag, "PeriodicCondition", 2);
         model.component(comp).physics("emw").feature(tag).selection().named(faces);
         model.component(comp).physics("emw").feature(tag).set("PeriodicType", "Floquet");
-        model.component(comp).physics("emw").feature(tag)
-                .set("Floquet_source", "FromPeriodicPort");
+        model.component(comp).physics("emw").feature(tag).set("Floquet_source", "FromPeriodicPort");
     }
 }

@@ -46,8 +46,7 @@ model.component("comp1").multiphysics().create("te1", "ThermalExpansion");
 model.component("comp1").multiphysics("te1").selection().named("geom1_blk1_dom");
 model.component("comp1").multiphysics("te1").set("Heat_physics", "ht");
 model.component("comp1").multiphysics("te1").set("Solid_physics", "solid");
-model.component("comp1").multiphysics("te1")
-        .set("minput_strainreferencetemperature_src", "userdef");
+model.component("comp1").multiphysics("te1").set("minput_strainreferencetemperature_src", "userdef");
 model.component("comp1").multiphysics("te1").set("minput_strainreferencetemperature", "Tref");
 ```
 
@@ -98,4 +97,4 @@ model.component("comp1").multiphysics("te1").set("Solid_physics", "solid");
 
 Evidence: `EcTCylinderStationary` (one `emh1`, two-material core/shell), `EcTSmCubeTransient`
 (`emh1` plus `te1`, explicit reference temperature), `EcTSmBusbarStationary` (named selection,
-seven domains, ambient as reference temperature); COMSOL 6.2.
+seven domains, ambient as reference temperature); COMSOL 2027.0.0.305.

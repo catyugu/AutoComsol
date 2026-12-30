@@ -99,10 +99,13 @@ public class ProbeSuite {
         probe("geometry.revolve", ProbeSuite::revolveProbe);
         probe("mesh.named_size", ProbeSuite::meshNamedSizeProbe);
         probe("physics.shape_order", ProbeSuite::shapeOrderProbe);
-        probe("thermal.native_results", tag -> thermalProbe(
-                tag,
-                args.length > 0 ? args[0] : "probe_thermal.csv",
-                args.length > 1 ? args[1] : "probe_thermal.png"));
+        probe("thermal.native_results",
+                tag
+                -> thermalProbe(tag,
+                        args.length > 0 ? args[0] : "probe_thermal.csv",
+                        args.length > 1 ? args[1] : "probe_thermal.png"));
+        probe("axisymmetric.integrals",
+                tag -> axisymmetricProbe(tag, args.length > 2 ? args[2] : "probe_axisymmetric.csv"));
 
         System.out.println(failures == 0 ? "PROBES PASS" : "PROBES FAIL " + failures);
         if (failures > 0) {
@@ -341,8 +344,7 @@ public class ProbeSuite {
         m2.component("comp1").geom("geom1").feature("r2").set("size", new String[] {"0.1", "0.05"});
         m2.component("comp1").geom("geom1").feature("r2").set("pos", new String[] {"0.1", "0"});
         m2.component("comp1").geom("geom1").create("uni1", "Union");
-        m2.component("comp1").geom("geom1").feature("uni1").selection("input")
-                .set(new String[] {"r1", "r2"});
+        m2.component("comp1").geom("geom1").feature("uni1").selection("input").set(new String[] {"r1", "r2"});
         m2.component("comp1").geom("geom1").run();
         if (m2.component("comp1").geom("geom1").getNDomains() != 2) {
             throw new IllegalStateException("default intbnd should keep 2 domains");
@@ -396,10 +398,8 @@ public class ProbeSuite {
         int named = meshElements(tag + "_named", "named");
         int explicit = meshElements(tag + "_explicit", "explicit");
         int overridden = meshElements(tag + "_overridden", "overridden");
-        System.out.println("MESH_COUNTS base=" + base
-                + " named=" + named
-                + " explicit=" + explicit
-                + " overridden=" + overridden);
+        System.out.println(
+                "MESH_COUNTS base=" + base + " named=" + named + " explicit=" + explicit + " overridden=" + overridden);
         if (named != explicit) {
             throw new IllegalStateException(
                     "named and explicit local size differ: named=" + named + ", explicit=" + explicit);
@@ -408,8 +408,8 @@ public class ProbeSuite {
             throw new IllegalStateException("local size did not refine: base=" + base + ", named=" + named);
         }
         if (overridden != base) {
-            throw new IllegalStateException("later global size did not override: overridden=" + overridden
-                    + ", base=" + base);
+            throw new IllegalStateException(
+                    "later global size did not override: overridden=" + overridden + ", base=" + base);
         }
     }
 
@@ -523,14 +523,7 @@ public class ProbeSuite {
         model.study("std1").run();
 
         String[] exprs = {
-            "aveop1(T)",
-            "aveop2(T)",
-            "intop1(T)",
-            "intop1(1)",
-            "intop_cold(T)",
-            "intop_cold(1)",
-            "maxop1(T)"
-        };
+                "aveop1(T)", "aveop2(T)", "intop1(T)", "intop1(1)", "intop_cold(T)", "intop_cold(1)", "maxop1(T)"};
         model.result().numerical().create("gev1", "EvalGlobal");
         model.result().numerical("gev1").set("data", "dset1");
         model.result().numerical("gev1").set("expr", exprs);
@@ -569,9 +562,9 @@ public class ProbeSuite {
 
         List<String> csvLines = Files.readAllLines(Path.of(csv));
         String dataHeader = csvLines.stream()
-                .filter(line -> line.toLowerCase().startsWith("% x,"))
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Data header missing"));
+                                    .filter(line -> line.toLowerCase().startsWith("% x,"))
+                                    .findFirst()
+                                    .orElseThrow(() -> new IllegalStateException("Data header missing"));
         if (!dataHeader.toLowerCase().contains("x,y,z,t")) {
             throw new IllegalStateException("Data header is not x,y,z,T: " + dataHeader);
         }
@@ -644,6 +637,237 @@ public class ProbeSuite {
         if (!"2s".equals(readBack)) {
             throw new IllegalStateException("order_displacement read back as " + readBack);
         }
+    }
+
+    /**
+     * A 2D axisymmetric model: the topology is 2D, but an integral is only revolved when the
+     * coupling operator says so.
+     *
+     * <p>A rectangle r in [0, 0.1], z in [0, 0.5] carries a uniform Joule density of
+     * sigma (V0/L)^2 = 239.92 W/m^3 from 1 mV over 0.5 m. The drawn area is 0.05 m^2, the revolved
+     * volume is pi r^2 L = 0.015708 m^3, the lateral edge is 0.5 m long and the revolved lateral
+     * area is 2 pi r L = 0.314159 m^2. A plain Integration reproduces the drawn measures, so it
+     * reports 11.996 W instead of the 3.7687 W the solver actually dissipates; the same operator
+     * with axisym="on" reproduces every revolved measure. Average also honors axisym: with it
+     * on, the mean of r is the volume-weighted 2r/3 instead of the drawn-plane r/2.
+     */
+    static void axisymmetricProbe(String tag, String csv) throws Exception {
+        final double r = 0.1;
+        final double len = 0.5;
+        final double sigma = 5.998e7;
+        final double v0 = 1e-3;
+        final double planeArea = r * len;
+        final double volume = Math.PI * r * r * len;
+        final double wallArea = 2 * Math.PI * r * len;
+        final double power = sigma * Math.pow(v0 / len, 2) * volume;
+
+        Model model = ModelUtil.create(tag);
+        model.param().set("V0", "1[mV]", "applied voltage");
+        model.param().set("L_rod", "0.5[m]", "rod length");
+        model.param().set("a_rod", "0.1[m]", "rod radius");
+        model.component().create("comp1", true);
+        model.component("comp1").geom().create("geom1", 2);
+        model.component("comp1").geom("geom1").axisymmetric(true);
+        if (!model.component("comp1").geom("geom1").isAxisymmetric()) {
+            throw new IllegalStateException("axisymmetric(true) did not stick");
+        }
+        model.component("comp1").geom("geom1").create("r1", "Rectangle");
+        model.component("comp1").geom("geom1").feature("r1").set("size", new String[] {"a_rod", "L_rod"});
+        model.component("comp1").geom("geom1").feature("r1").set("pos", new String[] {"0", "0"});
+        model.component("comp1").geom("geom1").run();
+        expectDomains("axisymmetric rod", 1, model);
+
+        SelectionFeature bottom = edgeBox(model, "bottom", "-1", "1", "-1e-6[m]", "1e-6[m]");
+        SelectionFeature top = edgeBox(model, "top", "-1", "1", "L_rod-1e-6[m]", "L_rod+1e-6[m]");
+        SelectionFeature wall = edgeBox(model, "wall", "a_rod-1e-6[m]", "a_rod+1e-6[m]", "-1", "1");
+        expect("ground edge", 1, bottom.entities());
+        expect("live edge", 1, top.entities());
+        expect("lateral edge", 1, wall.entities());
+
+        model.component("comp1").material().create("mat1", "Common");
+        model.component("comp1").material("mat1").propertyGroup("def").set(
+                "electricconductivity", new String[][] {{"5.998e7[S/m]"}});
+        model.component("comp1").material("mat1").propertyGroup("def").set("relpermittivity", new String[][] {{"1"}});
+        model.component("comp1").material("mat1").propertyGroup("def").set(
+                "thermalconductivity", new String[][] {{"400[W/(m*K)]"}});
+
+        model.component("comp1").physics().create("ec", "ConductiveMedia", "geom1");
+        model.component("comp1").physics("ec").create("term1", "Terminal", 1);
+        model.component("comp1").physics("ec").feature("term1").selection().named("top");
+        model.component("comp1").physics("ec").feature("term1").set("TerminalType", "Voltage");
+        model.component("comp1").physics("ec").feature("term1").set("V0", "V0");
+        model.component("comp1").physics("ec").create("gnd1", "Ground", 1);
+        model.component("comp1").physics("ec").feature("gnd1").selection().named("bottom");
+
+        model.component("comp1").physics().create("ht", "HeatTransfer", "geom1");
+        model.component("comp1").physics("ht").create("temp1", "TemperatureBoundary", 1);
+        model.component("comp1").physics("ht").feature("temp1").selection().named("bottom");
+        model.component("comp1").physics("ht").feature("temp1").set("T0", "293.15[K]");
+        model.component("comp1").physics("ht").create("hf1", "HeatFluxBoundary", 1);
+        model.component("comp1").physics("ht").feature("hf1").selection().named("wall");
+        model.component("comp1").physics("ht").feature("hf1").set("HeatFluxType", "ConvectiveHeatFlux");
+        model.component("comp1").physics("ht").feature("hf1").set("h", "10[W/(m^2*K)]");
+        model.component("comp1").physics("ht").feature("hf1").set("Text", "293.15[K]");
+
+        model.component("comp1").multiphysics().create("emh1", "ElectromagneticHeating");
+        model.component("comp1").multiphysics("emh1").set("EMHeat_physics", "ec");
+        model.component("comp1").multiphysics("emh1").set("Heat_physics", "ht");
+
+        model.component("comp1").cpl().create("int_plane", "Integration");
+        model.component("comp1").cpl("int_plane").selection().set(new int[] {1});
+        model.component("comp1").cpl().create("int_rev", "Integration");
+        model.component("comp1").cpl("int_rev").selection().set(new int[] {1});
+        model.component("comp1").cpl("int_rev").set("axisym", "on");
+        model.component("comp1").cpl().create("int_rev_wall", "Integration");
+        model.component("comp1").cpl("int_rev_wall").selection().named("wall");
+        model.component("comp1").cpl("int_rev_wall").set("axisym", "on");
+        model.component("comp1").cpl().create("ave_plane", "Average");
+        model.component("comp1").cpl("ave_plane").selection().set(new int[] {1});
+        model.component("comp1").cpl().create("ave_rev", "Average");
+        model.component("comp1").cpl("ave_rev").selection().set(new int[] {1});
+        model.component("comp1").cpl("ave_rev").set("axisym", "on");
+
+        if (!"on".equals(model.component("comp1").cpl("int_rev").getString("axisym"))) {
+            throw new IllegalStateException("int_rev did not keep axisym=on");
+        }
+        System.out.println("AXISYM_AVERAGE_READBACK=" + model.component("comp1").cpl("ave_rev").getString("axisym"));
+
+        model.component("comp1").mesh().create("mesh1");
+        model.component("comp1").mesh("mesh1").autoMeshSize(3);
+        model.component("comp1").mesh("mesh1").run();
+        model.study().create("std1");
+        model.study("std1").create("stat", "Stationary");
+        model.study("std1").run();
+
+        String[] exprs = {"int_plane(1)",
+                "int_plane(ec.Qrh)",
+                "int_plane(r)",
+                "int_rev(1)",
+                "int_rev(ec.Qrh)",
+                "int_rev(r)",
+                "int_rev_wall(1)",
+                "ave_plane(r)",
+                "ave_rev(r)"};
+        model.result().numerical().create("gev1", "EvalGlobal");
+        model.result().numerical("gev1").set("data", "dset1");
+        model.result().numerical("gev1").set("expr", exprs);
+        model.result().numerical("gev1").run();
+        double[][] t = model.result().numerical("gev1").getReal();
+        System.out.println(String.format(java.util.Locale.ROOT,
+                "AXISYM plane=%.6g/%s rev=%.6g/%s wall=%.6g",
+                t[0][0],
+                Double.toString(t[1][0]),
+                t[3][0],
+                Double.toString(t[4][0]),
+                t[6][0]));
+
+        expectClose("drawn area", t[0][0], planeArea, 1e-9);
+        expectClose("revolved volume", t[3][0], volume, 1e-9);
+        expectClose("drawn lateral length", t[6][0], wallArea, 1e-9);
+        expectClose("revolved Joule power", t[4][0], power, 1e-6);
+        expectClose("drawn r integral", t[2][0], 0.5 * r * planeArea, 1e-9);
+        expectClose("revolved r integral", t[5][0], 2.0 / 3.0 * r * volume, 1e-9);
+        System.out.println(
+                String.format(java.util.Locale.ROOT, "AXISYM_AVERAGE plane_r=%.6g rev_r=%.6g", t[7][0], t[8][0]));
+        expectClose("drawn r average", t[7][0], 0.5 * r, 1e-9);
+        expectClose("revolved r average", t[8][0], 2.0 / 3.0 * r, 1e-9);
+
+        // A 2D export carries two coordinates, and in an axisymmetric model they are named r,z.
+        model.result().export().create("data1", "Data");
+        model.result().export("data1").set("data", "dset1");
+        model.result().export("data1").set("expr", new String[] {"T"});
+        model.result().export("data1").set("filename", csv);
+        model.result().export("data1").run();
+        List<String> lines = Files.readAllLines(Path.of(csv));
+        String header =
+                lines.stream()
+                        .filter(line -> line.toLowerCase().startsWith("% r,"))
+                        .findFirst()
+                        .orElseThrow(() -> new IllegalStateException("axisymmetric Data header is not r,z: " + lines));
+        if (header.split(",").length != 3) {
+            throw new IllegalStateException("2D export is not r,z,T: " + header);
+        }
+        double xMax = Double.NEGATIVE_INFINITY;
+        double yMax = Double.NEGATIVE_INFINITY;
+        int rows = 0;
+        for (String line : lines) {
+            if (line.startsWith("%") || line.isBlank()) {
+                continue;
+            }
+            String[] cells = line.split(",");
+            xMax = Math.max(xMax, Double.parseDouble(cells[0]));
+            yMax = Math.max(yMax, Double.parseDouble(cells[1]));
+            rows++;
+        }
+        if (rows == 0) {
+            throw new IllegalStateException("axisymmetric export wrote no rows");
+        }
+        expectClose("x column is the radius", xMax, r, 1e-9);
+        expectClose("y column is the axis", yMax, len, 1e-9);
+
+        // Axisymmetry is in the weak form, not only in the results: a source-heated half plane
+        // with a fixed wall temperature gives a quarter rather than a half of q''' R^2 / k.
+        Model radial = ModelUtil.create(tag + "_radial");
+        radial.component().create("comp1", true);
+        radial.component("comp1").geom().create("geom1", 2);
+        radial.component("comp1").geom("geom1").axisymmetric(true);
+        radial.component("comp1").geom("geom1").create("r1", "Rectangle");
+        radial.component("comp1").geom("geom1").feature("r1").set("size", new String[] {"0.1", "0.5"});
+        radial.component("comp1").geom("geom1").feature("r1").set("pos", new String[] {"0", "0"});
+        radial.component("comp1").geom("geom1").run();
+        SelectionFeature rWall = edgeBox(radial, "wall", "0.1-1e-6[m]", "0.1+1e-6[m]", "-1", "1");
+        SelectionFeature rBottom = edgeBox(radial, "bottom", "-1", "1", "-1e-6[m]", "1e-6[m]");
+        SelectionFeature rTop = edgeBox(radial, "top", "-1", "1", "0.5-1e-6[m]", "0.5+1e-6[m]");
+        radial.component("comp1").material().create("mat1", "Common");
+        radial.component("comp1").material("mat1").propertyGroup("def").set(
+                "electricconductivity", new String[][] {{"5.998e7[S/m]"}});
+        radial.component("comp1").material("mat1").propertyGroup("def").set("relpermittivity", new String[][] {{"1"}});
+        radial.component("comp1").material("mat1").propertyGroup("def").set(
+                "thermalconductivity", new String[][] {{"400[W/(m*K)]"}});
+        radial.component("comp1").physics().create("ec", "ConductiveMedia", "geom1");
+        radial.component("comp1").physics("ec").create("term1", "Terminal", 1);
+        radial.component("comp1").physics("ec").feature("term1").selection().named("top");
+        radial.component("comp1").physics("ec").feature("term1").set("TerminalType", "Voltage");
+        radial.component("comp1").physics("ec").feature("term1").set("V0", "1[V]");
+        radial.component("comp1").physics("ec").create("gnd1", "Ground", 1);
+        radial.component("comp1").physics("ec").feature("gnd1").selection().named("bottom");
+        radial.component("comp1").physics().create("ht", "HeatTransfer", "geom1");
+        radial.component("comp1").physics("ht").create("temp1", "TemperatureBoundary", 1);
+        radial.component("comp1").physics("ht").feature("temp1").selection().named("wall");
+        radial.component("comp1").physics("ht").feature("temp1").set("T0", "293.15[K]");
+        radial.component("comp1").multiphysics().create("emh1", "ElectromagneticHeating");
+        radial.component("comp1").multiphysics("emh1").set("EMHeat_physics", "ec");
+        radial.component("comp1").multiphysics("emh1").set("Heat_physics", "ht");
+        radial.component("comp1").cpl().create("maxop1", "Maximum");
+        radial.component("comp1").cpl("maxop1").selection().set(new int[] {1});
+        radial.component("comp1").mesh().create("mesh1");
+        radial.component("comp1").mesh("mesh1").autoMeshSize(3);
+        radial.component("comp1").mesh("mesh1").run();
+        radial.study().create("std1");
+        radial.study("std1").create("stat", "Stationary");
+        radial.study("std1").run();
+        radial.result().numerical().create("gev1", "EvalGlobal");
+        radial.result().numerical("gev1").set("data", "dset1");
+        radial.result().numerical("gev1").set("expr", new String[] {"maxop1(T)"});
+        radial.result().numerical("gev1").run();
+        double rise = radial.result().numerical("gev1").getReal()[0][0] - 293.15;
+        double expectedRise = sigma * Math.pow(1.0 / len, 2) * r * r / (4 * 400);
+        System.out.println(
+                String.format(java.util.Locale.ROOT, "AXISYM_RISE axis=%.6g expected=%.6g", rise, expectedRise));
+        expectClose("revolved heat equation", rise, expectedRise, 1e-3 * expectedRise);
+        ModelUtil.remove(tag + "_radial");
+    }
+
+    /** A 2D edge band: x in [xmin, xmax], y in [ymin, ymax], condition inside. */
+    static SelectionFeature edgeBox(Model model, String tag, String xmin, String xmax, String ymin, String ymax) {
+        SelectionFeature sel = model.component("comp1").selection().create(tag, "Box");
+        sel.set("entitydim", "1");
+        sel.set("xmin", xmin);
+        sel.set("xmax", xmax);
+        sel.set("ymin", ymin);
+        sel.set("ymax", ymax);
+        sel.set("condition", "inside");
+        return sel;
     }
 
     /** Two unit blocks at x = 0 and x = 2. */
